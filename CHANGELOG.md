@@ -4,6 +4,21 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Ve
 
 ## [Unveröffentlicht]
 
+### Version 0.2 – Feedback, Phase 2, Empfehlungen
+
+- Pausen in Orange `#F56C27`, damit Satz und Pause nicht verwechselt werden (PZ-07)
+- Heutige Sätze scrollen ab drei Einträgen in sich (TR-10); Übungsseite in der Pause kompakter
+- Neue Kategorie Workout: nur Zeit, Sätze und Muskeln, mit Katalogvorschlägen wie Dehnen und Ergometer (UE-02a)
+- Empfehlung der nächsten Übung per Markov-Kette, vorgeladen mit Alternativen (EM-01–03, A.13)
+- Bestwert (e1RM, mit effektiver Last und Zerfall) und Ziel-Wiederholungen auf der Übungsseite, „Neuer Bestwert“ im Eingabeblatt (TR-06, A.2, A.4, A.9)
+- Deload pro Übung (TR-07, A.10)
+- Templates: aus dem Verlauf speichern, neu anlegen, bearbeiten, beim Start auswählen (TP-01, TP-02)
+- Übungen verwalten: umbenennen, Kategorie, Faktor f, Muskeln, archivieren (UE-09)
+- Körpergewichts-Faktoren mit Quellen in `docs/FAKTOREN.md` (UE-06)
+- App-Icon: Belvedere-Torso; Torso-Icon für Belvedere (DS-08)
+- Aktive Update-Suche mit Hinweis „Neue Version geladen“ (NF-08)
+- **Schemaänderung v2:** Migration aktualisiert die Faktoren f bestehender Katalogübungen. Vorher ein Backup exportieren.
+
 ### Phase 1 – Loggen im Gym (erster Stand)
 
 - Onboarding beim ersten Start mit Sprache und Körpergewicht, iOS-Installationshinweis (KG-01, KG-02, KG-04)

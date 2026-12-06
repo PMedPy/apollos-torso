@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { CATALOG_BY_ID } from '../data/catalog'
 import type {
   BodyWeightEntry,
   Exercise,
@@ -28,14 +29,29 @@ export class ApollosDb extends Dexie {
 
     // Version 1 – Phase 0. Nur indizierte Felder stehen hier,
     // alle anderen Felder werden trotzdem gespeichert.
-    this.version(1).stores({
+    const storesV1 = {
       exercises: 'id, catalogId, archived',
       sessions: 'id, start, templateId',
       sets: 'id, sessionId, exerciseId, start, [exerciseId+start]',
       templates: 'id, name',
       bodyWeights: 'date',
       settings: 'id',
-    })
+    }
+    this.version(1).stores(storesV1)
+
+    // Version 2 – v0.2: Faktoren f der Katalogübungen auf die belegten Werte
+    // aus docs/FAKTOREN.md setzen (vorher vorläufig). Sätze bleiben unverändert.
+    this.version(2)
+      .stores(storesV1)
+      .upgrade((tx) =>
+        tx
+          .table<Exercise>('exercises')
+          .toCollection()
+          .modify((ex) => {
+            const c = ex.catalogId ? CATALOG_BY_ID.get(ex.catalogId) : undefined
+            if (c && ex.bodyweight && c.bodyweight) ex.bodyweightFactor = c.f
+          }),
+      )
   }
 }
 

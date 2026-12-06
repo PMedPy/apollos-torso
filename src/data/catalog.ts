@@ -3,10 +3,11 @@ import type { ExerciseKind, MuscleGroup } from '../db/model'
 /**
  * Übungskatalog (UE-05). Wird beim Anlegen einer Übung als Vorschlag angeboten.
  *
- * Die Faktoren f (Anteil des Körpergewichts, Formel A.3) sind VORLÄUFIG.
- * Sie werden erst ab Phase 2 für Berechnungen genutzt und bis dahin mit
- * Quellen belegt (UE-06). Die Sätze speichern nur Rohdaten, daher kann f
- * später ohne Datenverlust korrigiert werden.
+ * Faktoren f (Anteil des Körpergewichts, Formel A.3) und ihre Herkunft sind in
+ * docs/FAKTOREN.md belegt (UE-06):
+ *   m = gemessen (Kraftmessplatte), s = aus Körpersegment-Anteilen nach Winter,
+ *   e = Schätzung ohne direkte Quelle
+ * Die Sätze speichern nur Rohdaten, daher kann f jederzeit korrigiert werden.
  */
 export interface CatalogEntry {
   id: string
@@ -15,8 +16,10 @@ export interface CatalogEntry {
   aliases: string[]
   kind: ExerciseKind
   bodyweight: boolean
-  /** vorläufig, siehe oben; 0 bei Gewichtsübungen */
+  /** Anteil des Körpergewichts; 0 bei Gewichtsübungen und Workouts */
   f: number
+  /** Herkunft von f, siehe oben */
+  fSource?: 'm' | 's' | 'e'
   primary: MuscleGroup[]
   secondary: MuscleGroup[]
 }
@@ -26,13 +29,31 @@ type Row = [
   de: string,
   en: string,
   aliases: string,
-  kind: 'd' | 'i',
+  kind: 'd' | 'i' | 'w',
   f: number,
   primary: string,
   secondary: string,
 ]
 
 // f > 0 bedeutet Körpergewichtsübung.
+// Herkunft der Faktoren f (siehe docs/FAKTOREN.md); nicht gelistete Körpergewichtsübungen: 'e'
+const F_SOURCE: Record<string, 'm' | 's'> = {
+  'push-up': 'm',
+  'knee-push-up': 'm',
+  dips: 's',
+  'ring-dips': 's',
+  'pull-up': 's',
+  'chin-up': 's',
+  'dead-hang': 's',
+  'bodyweight-squat': 's',
+  lunge: 's',
+  'bulgarian-split-squat': 's',
+  'calf-raise': 's',
+  'hanging-leg-raise': 's',
+  'back-extension': 's',
+  'wall-sit': 's',
+}
+
 const ROWS: Row[] = [
   // ── Drücken ────────────────────────────────────────────────
   ['bench-press', 'Bankdrücken', 'Bench press', 'flachbank, langhantel bankdrücken, bench, bankdrucken', 'd', 0, 'chest', 'triceps shoulders'],
@@ -42,8 +63,8 @@ const ROWS: Row[] = [
   ['chest-fly', 'Butterfly', 'Chest fly', 'fliegende, flys, flyes, pec deck, butterfly maschine, kabelzug fly', 'd', 0, 'chest', 'shoulders'],
   ['push-up', 'Liegestütze', 'Push-up', 'pushups, push ups, liegestütz, liegestuetze, pushup', 'd', 0.64, 'chest', 'triceps shoulders abs'],
   ['knee-push-up', 'Knie-Liegestütze', 'Knee push-up', 'knie liegestütz, knee pushups, frauenliegestütze', 'd', 0.49, 'chest', 'triceps shoulders'],
-  ['dips', 'Dips', 'Dips', 'barrendips, parallel dips, dip, barren', 'd', 0.95, 'chest', 'triceps shoulders'],
-  ['ring-dips', 'Ringdips', 'Ring dips', 'ring dips, ringe dips, turnringe', 'd', 0.95, 'chest', 'triceps shoulders'],
+  ['dips', 'Dips', 'Dips', 'barrendips, parallel dips, dip, barren', 'd', 0.96, 'chest', 'triceps shoulders'],
+  ['ring-dips', 'Ringdips', 'Ring dips', 'ring dips, ringe dips, turnringe', 'd', 0.96, 'chest', 'triceps shoulders'],
   ['overhead-press', 'Schulterdrücken', 'Overhead press', 'military press, ohp, schulterpresse, frontdrücken, langhantel schulterdrücken', 'd', 0, 'shoulders', 'triceps'],
   ['dumbbell-shoulder-press', 'Kurzhantel-Schulterdrücken', 'Dumbbell shoulder press', 'kh schulterdrücken, arnold press, db shoulder press', 'd', 0, 'shoulders', 'triceps'],
   ['lateral-raise', 'Seitheben', 'Lateral raise', 'seitliches heben, side raise, lateral raises, seitheben kurzhantel', 'd', 0, 'shoulders', ''],
@@ -55,8 +76,8 @@ const ROWS: Row[] = [
   ['bench-dips', 'Bankdips', 'Bench dips', 'dips an der bank, bench dip', 'd', 0.5, 'triceps', 'chest shoulders'],
 
   // ── Ziehen ─────────────────────────────────────────────────
-  ['pull-up', 'Klimmzüge', 'Pull-up', 'pullups, pull ups, klimmzug, klimmzuege, obergriff klimmzüge', 'd', 1.0, 'back', 'biceps forearms'],
-  ['chin-up', 'Chin-ups', 'Chin-up', 'untergriff klimmzüge, chinups, chin ups', 'd', 1.0, 'back', 'biceps forearms'],
+  ['pull-up', 'Klimmzüge', 'Pull-up', 'pullups, pull ups, klimmzug, klimmzuege, obergriff klimmzüge', 'd', 0.96, 'back', 'biceps forearms'],
+  ['chin-up', 'Chin-ups', 'Chin-up', 'untergriff klimmzüge, chinups, chin ups', 'd', 0.96, 'back', 'biceps forearms'],
   ['lat-pulldown', 'Latziehen', 'Lat pulldown', 'latzug, lat pull, latissimus ziehen, pulldown', 'd', 0, 'back', 'biceps'],
   ['barbell-row', 'Langhantelrudern', 'Barbell row', 'rudern vorgebeugt, bent over row, lh rudern', 'd', 0, 'back', 'biceps lowerBack'],
   ['dumbbell-row', 'Kurzhantelrudern', 'Dumbbell row', 'einarmiges rudern, kh rudern, one arm row', 'd', 0, 'back', 'biceps'],
@@ -73,27 +94,36 @@ const ROWS: Row[] = [
   ['plank', 'Unterarmstütz', 'Plank', 'plank, planke, brett', 'i', 0.65, 'abs', 'shoulders'],
   ['side-plank', 'Seitstütz', 'Side plank', 'side plank, seitlicher unterarmstütz', 'i', 0.65, 'abs', 'shoulders'],
   ['crunch', 'Crunches', 'Crunch', 'crunches, bauchpresse, situps, sit ups', 'd', 0.3, 'abs', ''],
-  ['hanging-leg-raise', 'Beinheben hängend', 'Hanging leg raise', 'hanging leg raises, beinheben an der stange, knee raises', 'd', 0.35, 'abs', 'forearms'],
+  ['hanging-leg-raise', 'Beinheben hängend', 'Hanging leg raise', 'hanging leg raises, beinheben an der stange, knee raises', 'd', 0.32, 'abs', 'forearms'],
   ['ab-wheel', 'Ab Wheel', 'Ab wheel rollout', 'bauchroller, ab roller, rollout', 'd', 0.6, 'abs', 'shoulders lowerBack'],
   ['cable-crunch', 'Crunches am Kabel', 'Cable crunch', 'kabel crunch, kabelzug bauch', 'd', 0, 'abs', ''],
   ['russian-twist', 'Russian Twist', 'Russian twist', 'russian twists, rumpfdrehen', 'd', 0.3, 'abs', ''],
-  ['back-extension', 'Hyperextensions', 'Back extension', 'hyperextension, rückenstrecker, rumpfheben, back extensions', 'd', 0.5, 'lowerBack', 'glutes hamstrings'],
+  ['back-extension', 'Hyperextensions', 'Back extension', 'hyperextension, rückenstrecker, rumpfheben, back extensions', 'd', 0.68, 'lowerBack', 'glutes hamstrings'],
 
   // ── Beine ──────────────────────────────────────────────────
   ['squat', 'Kniebeugen', 'Back squat', 'squat, squats, langhantel kniebeuge, kniebeuge, back squat', 'd', 0, 'quads', 'glutes lowerBack'],
-  ['bodyweight-squat', 'Kniebeugen ohne Gewicht', 'Bodyweight squat', 'air squat, kniebeuge ohne gewicht, freie kniebeuge', 'd', 0.75, 'quads', 'glutes'],
+  ['bodyweight-squat', 'Kniebeugen ohne Gewicht', 'Bodyweight squat', 'air squat, kniebeuge ohne gewicht, freie kniebeuge', 'd', 0.88, 'quads', 'glutes'],
   ['front-squat', 'Frontkniebeugen', 'Front squat', 'front squats, frontkniebeuge', 'd', 0, 'quads', 'glutes abs'],
   ['goblet-squat', 'Goblet Squats', 'Goblet squat', 'goblet, kurzhantel kniebeuge', 'd', 0, 'quads', 'glutes'],
   ['leg-press', 'Beinpresse', 'Leg press', 'leg press, beinpresse maschine', 'd', 0, 'quads', 'glutes'],
   ['leg-extension', 'Beinstrecker', 'Leg extension', 'beinstrecken, leg extensions, quadrizeps maschine', 'd', 0, 'quads', ''],
-  ['lunge', 'Ausfallschritte', 'Lunge', 'lunges, ausfallschritt, walking lunges', 'd', 0.75, 'quads', 'glutes hamstrings'],
-  ['bulgarian-split-squat', 'Bulgarian Split Squats', 'Bulgarian split squat', 'split squat, bulgarische kniebeuge', 'd', 0.8, 'quads', 'glutes'],
+  ['lunge', 'Ausfallschritte', 'Lunge', 'lunges, ausfallschritt, walking lunges', 'd', 0.88, 'quads', 'glutes hamstrings'],
+  ['bulgarian-split-squat', 'Bulgarian Split Squats', 'Bulgarian split squat', 'split squat, bulgarische kniebeuge', 'd', 0.88, 'quads', 'glutes'],
   ['deadlift', 'Kreuzheben', 'Deadlift', 'deadlifts, kreuzhebe, kreuz heben', 'd', 0, 'hamstrings', 'glutes lowerBack back forearms'],
   ['romanian-deadlift', 'Rumänisches Kreuzheben', 'Romanian deadlift', 'rdl, romanian deadlift, gestrecktes kreuzheben', 'd', 0, 'hamstrings', 'glutes lowerBack'],
   ['leg-curl', 'Beinbeuger', 'Leg curl', 'beincurls, leg curls, beinbeuger maschine', 'd', 0, 'hamstrings', ''],
   ['hip-thrust', 'Hip Thrusts', 'Hip thrust', 'hip thrust, hüftstoßen, glute bridge, beckenheben', 'd', 0, 'glutes', 'hamstrings'],
-  ['calf-raise', 'Wadenheben', 'Calf raise', 'calf raises, wadenheben stehend, waden', 'd', 1.0, 'calves', ''],
-  ['wall-sit', 'Wandsitzen', 'Wall sit', 'wall sit, stuhl an der wand', 'i', 0.75, 'quads', 'glutes'],
+  ['calf-raise', 'Wadenheben', 'Calf raise', 'calf raises, wadenheben stehend, waden', 'd', 0.97, 'calves', ''],
+  // ── Workouts: nur Zeit und Sätze (UE-02a) ───────────────────
+  ['stretching', 'Dehnen', 'Stretching', 'dehnen, stretchen, mobility, mobilität, beweglichkeit', 'w', 0, 'hamstrings', 'lowerBack shoulders'],
+  ['cycler', 'Fahrradergometer', 'Exercise bike', 'cycler, ergometer, radfahren, bike, fahrrad, spinning, aufwärmen', 'w', 0, 'quads', 'calves glutes'],
+  ['rowing-machine', 'Rudergerät', 'Rowing machine', 'rudern ergometer, rower, concept2, ruderergometer', 'w', 0, 'back', 'quads biceps'],
+  ['jump-rope', 'Seilspringen', 'Jump rope', 'seilspringen, springseil, rope skipping, jump rope', 'w', 0, 'calves', 'shoulders'],
+  ['handstand-practice', 'Handstand-Training', 'Handstand practice', 'handstand, handstand üben, handstand training, wandhandstand', 'w', 0, 'shoulders', 'triceps abs forearms'],
+  ['ab-workout', 'Bauch-Workout', 'Ab workout', 'bauchworkout, bauch workout, core workout, sixpack', 'w', 0, 'abs', 'lowerBack'],
+  ['foam-rolling', 'Faszienrolle', 'Foam rolling', 'blackroll, faszienrolle, foam roll, ausrollen', 'w', 0, 'quads', 'back calves hamstrings'],
+
+  ['wall-sit', 'Wandsitzen', 'Wall sit', 'wall sit, stuhl an der wand', 'i', 0.88, 'quads', 'glutes'],
 ]
 
 const split = (s: string) => s.split(' ').filter(Boolean) as MuscleGroup[]
@@ -105,9 +135,10 @@ export const CATALOG: CatalogEntry[] = ROWS.map(([id, de, en, aliases, kind, f, 
     .split(',')
     .map((a) => a.trim())
     .filter(Boolean),
-  kind: kind === 'd' ? 'dynamic' : 'isometric',
+  kind: kind === 'd' ? 'dynamic' : kind === 'i' ? 'isometric' : 'workout',
   bodyweight: f > 0,
   f,
+  fSource: f > 0 ? (F_SOURCE[id] ?? 'e') : undefined,
   primary: split(primary),
   secondary: split(secondary),
 }))

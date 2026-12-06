@@ -8,17 +8,17 @@ Alle Formeln der App mit Lesehilfe. Die Nummern (A.1, A.2, …) werden in Lasten
 |---|---|---|
 | A.1 Geschätztes 1RM | `estimate1RM` in `src/lib/formulas.ts` | umgesetzt (P0) |
 | A.2 Nötige Wiederholungen | `repsToBeat` in `src/lib/formulas.ts` | umgesetzt (P0) |
-| A.3 Effektive Last | `effectiveLoad` in `src/lib/formulas.ts` | umgesetzt (P0) |
-| A.4 Aktueller Bestwert | – | P2 |
-| A.5 Volumen | – | P2 |
+| A.3 Effektive Last | `effectiveLoad` in `src/lib/formulas.ts`, Faktoren in [FAKTOREN.md](FAKTOREN.md) | umgesetzt (P0) |
+| A.4 Aktueller Bestwert | `decayed`, `currentBest` in `src/lib/formulas.ts` | umgesetzt (P2) |
+| A.5 Volumen | – | P3 (Statistik) |
 | A.6 Ermüdungsfaktor | – | P3 |
 | A.7 Schätzung a, b | – | P5 |
 | A.8 Live-Ziel | – | P5 |
-| A.9 Isometrisch | – | P2 |
-| A.10 Deload | – | P2 |
+| A.9 Isometrisch | `holdToBeat` in `src/lib/formulas.ts` | umgesetzt (P2) |
+| A.10 Deload | `deloadTarget` in `src/lib/formulas.ts` | umgesetzt (P2) |
 | A.11 Top-Übungsmetrik | – | P3 |
 | A.12 Sätze pro Muskelgruppe | – | P3 |
-| A.13 Markov-Empfehlung | – | P5 |
+| A.13 Markov-Empfehlung | `recommend` in `src/lib/recommend.ts` | umgesetzt (vorgezogen) |
 | A.14 Fokus-Bonus | – | P5 |
 
 Parameter, die als **Platzhalter** markiert sind, werden später anhand eigener Daten oder Literatur festgelegt. Ihre aktuellen Werte stehen in `src/lib/defaults.ts`.
@@ -61,7 +61,7 @@ $$\text{Best}_{\text{aktuell}} = \max_i \; \widehat{1RM}_i \cdot e^{-\Delta t_i 
 \text{Best}_{\text{aktuell}} = \max_i \; \widehat{1RM}_i \cdot e^{-\Delta t_i / \tau}
 ```
 
-*So liest du das:* Für jeden früheren Satz i wird das 1RM umso stärker abgewertet, je länger er her ist (Δt). τ ist die „Vergessensgeschwindigkeit“: Nach der Zeit τ zählt ein Wert noch etwa 37 %. Das Maximum davon ist der aktuelle Bestwert. **τ: Platzhalter**, einstellbar.
+*So liest du das:* Für jeden früheren Satz i wird das 1RM umso stärker abgewertet, je länger er her ist (Δt). τ ist die „Vergessensgeschwindigkeit“: Nach der Zeit τ zählt ein Wert noch etwa 37 %. Das Maximum davon ist der aktuelle Bestwert. Aufwärm- und Deload-Sätze zählen nicht. **τ: Platzhalter (60 Tage)**, einstellbar.
 
 ### A.5 Volumen
 
@@ -157,7 +157,7 @@ $$z_j = \ln\left(n_{i \to j} + 1\right), \qquad p_j = \frac{e^{z_j / T}}{\sum_k 
 z_j = \ln\left(n_{i \to j} + 1\right), \qquad p_j = \frac{e^{z_j / T}}{\sum_k e^{z_k / T}}
 ```
 
-*So liest du das:* n(i→j) zählt, wie oft Übung j bisher direkt auf die aktuelle Übung i folgte. Das +1 ist Glättung, damit nie gesehene Übergänge nicht unmöglich werden. Der Softmax macht aus den Logits Wahrscheinlichkeiten: Die Exponentialfunktion macht alles positiv, die Division durch die Summe normiert auf 1. Die Temperatur T regelt den Mut: Kleines T wählt fast immer das Häufigste, großes T streut. Templates aus den letzten 10 Trainings (TP-03) entstehen, indem man wiederholt die wahrscheinlichste nächste Übung nimmt. **T: Platzhalter.**
+*So liest du das:* n(i→j) zählt, wie oft Übung j bisher direkt auf die aktuelle Übung i folgte. Das +1 ist Glättung, damit nie gesehene Übergänge nicht unmöglich werden. Der Softmax macht aus den Logits Wahrscheinlichkeiten: Die Exponentialfunktion macht alles positiv, die Division durch die Summe normiert auf 1. Die Temperatur T regelt den Mut: Kleines T wählt fast immer das Häufigste, großes T streut. Templates aus den letzten 10 Trainings (TP-03) entstehen, indem man wiederholt die wahrscheinlichste nächste Übung nimmt. Umsetzung: Heute schon gemachte Übungen werden ausgeschlossen. Gibt es von der aktuellen Übung aus keinen bekannten Übergang, wird nach der Gesamthäufigkeit empfohlen (EM-03). Die Reihenfolge hängt nicht von T ab, nur die Wahrscheinlichkeiten. **T: Platzhalter (1).**
 
 ### A.14 Fokus-Bonus
 

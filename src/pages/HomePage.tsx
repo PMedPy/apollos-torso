@@ -4,16 +4,19 @@ import { useTranslation } from 'react-i18next'
 import { useDb } from '../db/DbContext'
 import type { Exercise, Session, SetEntry } from '../db/model'
 import { exerciseName } from '../lib/exercises'
-import { formatClock, formatDate, formatKg, formatTime } from '../lib/format'
+import { formatClock, formatDate, formatTime } from '../lib/format'
+import { formatSetValues } from '../lib/setText'
+import { saveTemplateFromSession } from '../lib/templates'
 import { deleteSession, getActiveSession, timeSplit } from '../lib/training'
 
 interface Props {
   running: boolean
   onOpenTraining: () => void
+  toast: (msg: string) => void
 }
 
 /** Startseite mit laufendem Training und Verlauf. */
-export function HomePage({ running, onOpenTraining }: Props) {
+export function HomePage({ running, onOpenTraining, toast }: Props) {
   const { t, i18n } = useTranslation()
   const db = useDb()
   const lang = i18n.language
@@ -63,7 +66,7 @@ export function HomePage({ running, onOpenTraining }: Props) {
 
       {data && data.sessions.length > 0 && <h2 className="section-title">{t('home.history')}</h2>}
       {data?.sessions.map((s) => (
-        <SessionCard key={s.id} session={s} sets={setsBySession.get(s.id) ?? []} exMap={exMap} lang={lang} />
+        <SessionCard key={s.id} session={s} sets={setsBySession.get(s.id) ?? []} exMap={exMap} lang={lang} toast={toast} />
       ))}
     </section>
   )
@@ -74,11 +77,13 @@ function SessionCard({
   sets,
   exMap,
   lang,
+  toast,
 }: {
   session: Session
   sets: SetEntry[]
   exMap: Map<string, Exercise>
   lang: string
+  toast: (msg: string) => void
 }) {
   const { t } = useTranslation()
   const db = useDb()
@@ -126,23 +131,31 @@ function SessionCard({
             <div key={g.position} className="session-group">
               <div className="group-name">{exerciseName(g.exercise, lang)}</div>
               <div className="muted small">
-                {g.sets
-                  .map((s) => {
-                    const amount = g.exercise?.kind === 'isometric' ? `${s.seconds ?? 0} s` : `${s.reps ?? 0}`
-                    const w = g.exercise?.bodyweight && s.addedWeightKg === 0 ? '' : ` × ${formatKg(s.addedWeightKg, lang)} kg`
-                    return `${s.warmup ? '🚀 ' : ''}${amount}${w}`
-                  })
-                  .join(' · ')}
+                {g.sets.map((s) => `${s.warmup ? '🚀 ' : ''}${s.deload ? '↓ ' : ''}${formatSetValues(s, g.exercise, lang)}`).join(' · ')}
               </div>
             </div>
           ))}
-          <button
-            type="button"
-            className="link-btn danger"
-            onClick={() => window.confirm(t('home.deleteConfirm')) && void deleteSession(db, session.id)}
-          >
-            {t('home.deleteTraining')}
-          </button>
+          <div className="row-between">
+            <button
+              type="button"
+              className="link-btn"
+              onClick={async () => {
+                const name = window.prompt(t('templates.namePrompt'), formatDate(session.start, lang))
+                if (!name?.trim()) return
+                await saveTemplateFromSession(db, session.id, name)
+                toast(t('templates.saved', { name: name.trim() }))
+              }}
+            >
+              {t('templates.saveFromSession')}
+            </button>
+            <button
+              type="button"
+              className="link-btn danger"
+              onClick={() => window.confirm(t('home.deleteConfirm')) && void deleteSession(db, session.id)}
+            >
+              {t('home.deleteTraining')}
+            </button>
+          </div>
         </div>
       )}
     </div>

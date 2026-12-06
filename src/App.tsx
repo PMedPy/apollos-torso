@@ -1,9 +1,12 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BottomNav, type Page } from './components/BottomNav'
 import { EnvBanner } from './components/EnvBanner'
+import { Sheet } from './components/Sheet'
 import { ApollosDb, DB_NAME } from './db/db'
 import { DbContext, useDb } from './db/DbContext'
+import { APP_COMMIT, APP_VERSION } from './lib/env'
 import { freshLive, useLive } from './lib/live'
 import { useSettings } from './lib/settings'
 import { getActiveSession, startSession } from './lib/training'
@@ -24,15 +27,32 @@ export default function Root() {
   )
 }
 
+const BUILD_KEY = 'apollos-torso:build'
+
+/** Hinweis nach einem Update: einmalig, wenn sich die Build-Kennung geändert hat. */
+function updateNotice(message: string): string | null {
+  const build = `${APP_VERSION}-${APP_COMMIT}`
+  try {
+    const last = localStorage.getItem(BUILD_KEY)
+    localStorage.setItem(BUILD_KEY, build)
+    return last && last !== build ? message : null
+  } catch {
+    return null
+  }
+}
+
 type Route = Page | 'training'
 
 function App() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const db = useDb()
   const settings = useSettings()
   const { live, setLive, patch } = useLive()
   const [route, setRoute] = useState<Route>(() => (live ? 'training' : 'home'))
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(() => updateNotice(t('app.updated', { version: APP_VERSION })))
+  const [startChoice, setStartChoice] = useState(false)
+  const templates = useLiveQuery(() => db.templates.orderBy('name').toArray(), [db]) ?? []
+
 
   // Sprache und Darstellung aus den Einstellungen des Profils
   useEffect(() => {
@@ -61,12 +81,17 @@ function App() {
     return () => window.clearTimeout(id)
   }, [toast])
 
-  const openTraining = async () => {
-    if (!live) {
-      const session = await startSession(db)
-      setLive(freshLive(session.id, settings.transitionRestSec))
-    }
+  const startTraining = async (templateId?: string) => {
+    setStartChoice(false)
+    const session = await startSession(db, templateId)
+    setLive(freshLive(session.id, settings.transitionRestSec))
     setRoute('training')
+  }
+
+  const openTraining = async () => {
+    if (live) return setRoute('training')
+    if (templates.length > 0) return setStartChoice(true)
+    await startTraining()
   }
 
   if (!settings.loaded) return null
@@ -101,7 +126,7 @@ function App() {
         <>
           <main className="app-main">
             {route === 'home' && (
-              <HomePage running={live !== null} onOpenTraining={() => void openTraining()} />
+              <HomePage running={live !== null} onOpenTraining={() => void openTraining()} toast={setToast} />
             )}
             {route === 'belvedere' && <BelvederePage />}
             {route === 'settings' && (
@@ -116,6 +141,19 @@ function App() {
           />
         </>
       )}
+      <Sheet open={startChoice} onClose={() => setStartChoice(false)} label={t('templates.startTitle')}>
+        <div className="stack">
+          <h2>{t('templates.startTitle')}</h2>
+          <button type="button" className="btn-primary btn-big" onClick={() => void startTraining()}>
+            {t('templates.free')}
+          </button>
+          {templates.map((tpl) => (
+            <button key={tpl.id} type="button" className="btn-secondary btn-big" onClick={() => void startTraining(tpl.id)}>
+              {tpl.name}
+            </button>
+          ))}
+        </div>
+      </Sheet>
       {toast && (
         <div className="toast" role="status">
           {toast}

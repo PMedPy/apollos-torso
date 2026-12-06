@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApollosDb } from './db'
 import type { Exercise, Session, SetEntry } from './model'
@@ -64,5 +65,36 @@ describe('Datenbank Schema v1', () => {
 
     const all = await db.bodyWeights.orderBy('date').toArray()
     expect(all.map((e) => e.kg)).toEqual([79.6, 79.1])
+  })
+})
+
+describe('Migration v1 → v2 (NF-02)', () => {
+  it('setzt die Faktoren f der Katalogübungen und lässt Sätze und eigene Übungen unverändert', async () => {
+    const name = `mig-${Date.now()}`
+    const v1 = new Dexie(name)
+    v1.version(1).stores({
+      exercises: 'id, catalogId, archived',
+      sessions: 'id, start, templateId',
+      sets: 'id, sessionId, exerciseId, start, [exerciseId+start]',
+      templates: 'id, name',
+      bodyWeights: 'date',
+      settings: 'id',
+    })
+    await v1.open()
+    await v1.table('exercises').bulkAdd([
+      { id: 'a', catalogId: 'dips', kind: 'dynamic', bodyweight: true, bodyweightFactor: 0.95, primaryMuscles: ['chest'], secondaryMuscles: [], createdAt: 1, archived: false },
+      { id: 'b', name: 'Eigene', kind: 'dynamic', bodyweight: true, bodyweightFactor: 0.8, primaryMuscles: ['chest'], secondaryMuscles: [], createdAt: 1, archived: false },
+      { id: 'c', catalogId: 'bench-press', kind: 'dynamic', bodyweight: false, bodyweightFactor: 0, primaryMuscles: ['chest'], secondaryMuscles: [], createdAt: 1, archived: false },
+    ])
+    await v1.table('sets').add({ id: 's1', sessionId: 'x', exerciseId: 'a', exercisePosition: 1, setNumber: 1, start: 1, end: 2, reps: 10, addedWeightKg: 0, deload: false, warmup: false })
+    v1.close()
+
+    const db = new ApollosDb(name)
+    opened.push(db)
+    expect((await db.exercises.get('a'))?.bodyweightFactor).toBe(0.96)
+    expect((await db.exercises.get('b'))?.bodyweightFactor).toBe(0.8)
+    expect((await db.exercises.get('c'))?.bodyweightFactor).toBe(0)
+    expect(await db.sets.get('s1')).toMatchObject({ reps: 10, exerciseId: 'a' })
+    expect(db.verno).toBe(2)
   })
 })
