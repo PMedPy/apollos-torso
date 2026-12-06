@@ -10,14 +10,14 @@ Alle Formeln der App mit Lesehilfe. Die Nummern (A.1, A.2, …) werden in Lasten
 | A.2 Nötige Wiederholungen | `repsToBeat` in `src/lib/formulas.ts` | umgesetzt (P0) |
 | A.3 Effektive Last | `effectiveLoad` in `src/lib/formulas.ts`, Faktoren in [FAKTOREN.md](FAKTOREN.md) | umgesetzt (P0) |
 | A.4 Aktueller Bestwert | `decayed`, `currentBest` in `src/lib/formulas.ts` | umgesetzt (P2) |
-| A.5 Volumen | – | P3 (Statistik) |
-| A.6 Ermüdungsfaktor | – | P3 |
+| A.5 Volumen | `setVolume`, `periodStats` in `src/lib/stats.ts` | umgesetzt (P3) |
+| A.6 Ermüdungsfaktor | `fatigueFactor` in `src/lib/stats.ts` (a = 0,002, b = 0,01, F_max = 1,15: Platzhalter bis A.7) | umgesetzt (P3) |
 | A.7 Schätzung a, b | – | P5 |
 | A.8 Live-Ziel | – | P5 |
 | A.9 Isometrisch | `holdToBeat` in `src/lib/formulas.ts` | umgesetzt (P2) |
 | A.10 Deload | `deloadTarget` in `src/lib/formulas.ts` | umgesetzt (P2) |
-| A.11 Top-Übungsmetrik | – | P3 |
-| A.12 Sätze pro Muskelgruppe | – | P3 |
+| A.11 Top-Übungsmetrik | `changesForSession` in `src/lib/stats.ts` | umgesetzt (P3) |
+| A.12 Sätze pro Muskelgruppe | `muscleSets`, `regionSets` in `src/lib/stats.ts` (ohne Aufwärmsätze und Workouts) | umgesetzt (P3) |
 | A.13 Markov-Empfehlung | `recommend` in `src/lib/recommend.ts` | umgesetzt (vorgezogen) |
 | A.14 Fokus-Bonus | – | P5 |
 

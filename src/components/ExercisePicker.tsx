@@ -105,14 +105,14 @@ export function ExercisePicker({ open, onClose, onPick, suggestedIds = [] }: Pro
               suggested.map((ex) => (
                 <button key={ex.id} type="button" className="list-row" onClick={() => pick(ex)}>
                   <span>{exerciseName(ex, lang)}</span>
-                  <span className="muted small">{ex.primaryMuscles.map((m) => t(`muscle.${m}`)).join(' · ')}</span>
+                  <span className="muted small list-sub">{ex.primaryMuscles.map((m) => t(`muscle.${m}`)).join(' · ')}</span>
                 </button>
               ))}
             {myHits.length > 0 && <div className="list-label">{t('picker.mine')}</div>}
             {myHits.map((ex) => (
               <button key={ex.id} type="button" className="list-row" onClick={() => pick(ex)}>
                 <span>{exerciseName(ex, lang)}</span>
-                <span className="muted small">{ex.primaryMuscles.map((m) => t(`muscle.${m}`)).join(' · ')}</span>
+                <span className="muted small list-sub">{ex.primaryMuscles.map((m) => t(`muscle.${m}`)).join(' · ')}</span>
               </button>
             ))}
 
@@ -125,7 +125,7 @@ export function ExercisePicker({ open, onClose, onPick, suggestedIds = [] }: Pro
                 onClick={async () => pick(await addFromCatalog(db, c))}
               >
                 <span>{lang === 'de' ? c.name.de : c.name.en}</span>
-                <span className="muted small">{c.primary.map((m) => t(`muscle.${m}`)).join(' · ')}</span>
+                <span className="muted small list-sub">{c.primary.map((m) => t(`muscle.${m}`)).join(' · ')}</span>
               </button>
             ))}
 

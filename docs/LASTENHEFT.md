@@ -4,8 +4,8 @@
 |---|---|
 | **Projekt** | ApollosTorso — übungszentrierte Fitness-Tracking-App |
 | **Repo / URL** | `apollos-torso` |
-| **Version** | 1.6 (Baseline) |
-| **Stand** | 23.11.2026 |
+| **Version** | 1.7 (Baseline) |
+| **Stand** | 06.12.2026 |
 | **Auftraggeber, Orchestrierung, User-Tests** | Paul Medebach |
 | **Implementierung** | Claude |
 | **Git (alle Befehle: Branch, Commit, Push, PR, Merge, Tags)** | Paul |
@@ -249,8 +249,10 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | ST-02 | **Übungsebene:** zeitliche Progression pro Übung über mehrere Parameter (Bestwert, aktueller Bestwert, Volumen), Umschalter „roh / bereinigt“. | P3 |
 | ST-03 | **Trainingsebene:** Dauer, Übungen, Gesamtmetriken, Bewertung, effektive Zeit vs. Pausenzeit vs. Wechselzeit. | P3 |
 | ST-04 | **Pausenstatistik pro Übung:** durchschnittliche Satzpause. | P3 |
-| ST-05 | **Verlaufsebene:** Wochen- und Monatsmetriken (Details offen, siehe Kapitel 12). | P3 |
-| ST-06 | **Sätze pro Muskelgruppe pro Woche** (12 Gruppen, aufsummierbar zu den 4 Regionen). | P3 |
+| ST-05 | **Verlaufsebene:** Kennzahlen für die laufende Woche und den laufenden Monat: Trainings, Sätze (ohne Aufwärmsätze), Volumen (A.5), Trainingszeit (O-6). | P3 |
+| ST-06 | **Sätze pro Muskelgruppe pro Woche** (12 Gruppen, aufsummierbar zu den 4 Regionen), diese und letzte Woche. Aufwärmsätze und Workouts zählen nicht (Workouts wie Dehnen tragen oft alle Muskeln und würden die Werte verzerren). | P3 |
+| ST-08 | **Wochen-Matrix:** ein Kästchen pro Woche (letzte 52 Wochen), Grünstufen nach Sätzen ohne Aufwärmsätze und Workouts. Feste Stufen 1 / 30 / 60 / 90 Sätze, ab 8 Trainingswochen Quartile der eigenen Wochen. Antippen zeigt die Woche. | P3 |
+| ST-09 | **Letztes Training im Vergleich:** pro Übung Δ% des Bestwerts gegenüber dem Mittel der letzten 3 Male, mit Pfeil (A.11), roh oder ermüdungsbereinigt. | P3 |
 | ST-07 | Fokus-Phasen sind in der Statistik erkennbar (Vergleich Fokus vs. Nicht-Fokus). | P5 |
 
 ### 6.7 Templates (TP)
@@ -448,7 +450,7 @@ Cloudflare baut und deployt automatisch bei jedem Push. Lokal braucht man die Be
 | ~~O-3~~ | **Entschieden 25.11.:** Markierbar mit Raketensymbol, zählen nicht für Bestwerte und Sätze pro Muskelgruppe (TR-13). | — |
 | O-4 | **Isometrische Metriken:** Reicht „längste Haltezeit bei gleicher Last“ (A.9), oder braucht es eine kombinierte Kennzahl? | vor P2 |
 | O-5 | **Startwerte** für d, τ, a, b, F_max, T, β_M, β_T, κ. | P2 / P3 / P5 |
-| O-6 | **Trainingsmetrik, Wochen- und Monatsmetrik** genauer definieren. | vor P3 |
+| ~~O-6~~ | **Entschieden 06.12.:** Woche/Monat: Trainings, Sätze, Volumen, Trainingszeit (ST-05). Training: Δ% pro Übung nach A.11 (ST-09). | — |
 | O-7 | **Easter-Egg-Spiel:** Idee. | P6 |
 | O-8 | **Lizenz** für das öffentliche Repo. | P6 |
 
@@ -465,3 +467,4 @@ Cloudflare baut und deployt automatisch bei jedem Push. Lokal braucht man die Be
 | 1.4 | 25.11.2026 | O-1 bis O-3 entschieden. Eingabeblatt mit Standardwerten Satz für Satz aus dem letzten Training, ohne Historie 8 Wdh / 50 kg (TR-04a–e), Layout der Trainingsseite (TR-11, TR-11a), Trainingsansicht später (TR-12), Aufwärmsätze (TR-13). Keine Gewichtsempfehlung, später optional (EI-08). Vorübergehende Profile Süßbär/Ostnase (PF-01–04). |
 | 1.5 | 25.11.2026 | Profile gestrichen, jede Person nutzt ihr eigenes Handy (6.10a). Trainings löschen ergänzt (TR-14). Faktoren f vorläufig bis P2 (UE-06). |
 | 1.6 | 06.12.2026 | Feedback nach vier Trainings: Pausenfarbe Orange (PZ-07), scrollbare Satzliste (TR-10), Workout-Kategorie (UE-02a). Phase 2 umgesetzt (TR-06, TR-07, TP-01, TP-02, UE-09, UE-06 mit `FAKTOREN.md`). Empfehlung EM-01–03 aus P5 vorgezogen. App-Icon (DS-08), Update-Hinweis (NF-08). **Schema v2:** Migration setzt die Faktoren f der Katalogübungen auf die belegten Werte. |
+| 1.7 | 06.12.2026 | Belvedere, erste Statistiken (P3): Kennzahlen Woche/Monat (ST-05, O-6 entschieden), Wochen-Matrix (ST-08, neu), Sätze pro Muskelgruppe ohne Workouts (ST-06), Letztes Training im Vergleich (ST-09, neu), Übungsverlauf roh/bereinigt (ST-02), Zeit und Satzpausen (ST-03, ST-04). A.5, A.6 (Platzhalter), A.11, A.12 umgesetzt. Fix: überlappende Texte in der Übungsauswahl. |
