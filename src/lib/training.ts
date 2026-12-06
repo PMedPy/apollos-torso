@@ -89,10 +89,10 @@ export async function getActiveSession(db: ApollosDb): Promise<Session | undefin
     .first()
 }
 
-export async function startSession(db: ApollosDb): Promise<Session> {
+export async function startSession(db: ApollosDb, templateId?: string): Promise<Session> {
   const active = await getActiveSession(db)
   if (active) return active
-  const session: Session = { id: uid(), start: Date.now(), focusMuscles: [] }
+  const session: Session = { id: uid(), start: Date.now(), focusMuscles: [], templateId }
   await db.sessions.add(session)
   return session
 }
@@ -152,6 +152,7 @@ export interface NewSet {
   reps?: number
   seconds?: number
   warmup: boolean
+  deload?: boolean
   plannedRestSec: number | null
 }
 
@@ -170,7 +171,7 @@ export async function saveSet(db: ApollosDb, input: NewSet): Promise<SetEntry> {
       reps: input.reps,
       seconds: input.seconds,
       addedWeightKg: input.weightKg,
-      deload: false,
+      deload: input.deload ?? false,
       warmup: input.warmup,
       plannedRestSec: input.plannedRestSec,
     }

@@ -40,8 +40,11 @@ export type Region = keyof typeof REGIONS
 
 // ── Übung ───────────────────────────────────────────────────────────────────
 
-/** dynamisch = Wiederholungen, isometrisch = Haltezeit (UE-02) */
-export type ExerciseKind = 'dynamic' | 'isometric'
+/**
+ * dynamisch = Wiederholungen, isometrisch = Haltezeit (UE-02),
+ * workout = nur Zeit und Sätze, ohne Gewicht und ohne Bestwert (UE-02a)
+ */
+export type ExerciseKind = 'dynamic' | 'isometric' | 'workout'
 
 export interface Exercise {
   id: string

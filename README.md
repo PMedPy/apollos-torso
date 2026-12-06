@@ -5,7 +5,7 @@
 Übungszentriertes Trainingstagebuch als Web-App (PWA) für Android und iOS.
 Alle Daten bleiben auf dem eigenen Gerät: kein Server, kein Account, kein Tracking.
 
-**Status:** Phase 0 (Fundament). Siehe [Lastenheft](docs/LASTENHEFT.md), Kapitel 10.
+**Status:** Version 0.2 (Phase 1 und 2, Empfehlungen vorgezogen). Siehe [Lastenheft](docs/LASTENHEFT.md), Kapitel 10.
 
 ## Dokumentation
 
@@ -13,6 +13,7 @@ Alle Daten bleiben auf dem eigenen Gerät: kein Server, kein Account, kein Track
 |---|---|
 | [docs/LASTENHEFT.md](docs/LASTENHEFT.md) | Verbindliche Anforderungen, Phasenplan, Test-Konzept |
 | [docs/FORMELN.md](docs/FORMELN.md) | Alle Formeln mit Lesehilfe |
+| [docs/FAKTOREN.md](docs/FAKTOREN.md) | Körpergewichts-Faktoren mit Quellen |
 | [CHANGELOG.md](CHANGELOG.md) | Änderungen pro Version |
 
 ## Installation auf dem Handy

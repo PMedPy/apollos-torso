@@ -45,3 +45,34 @@ export function effectiveLoad(
 ): number {
   return bodyweightFactor * bodyWeightKg + addedWeightKg
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A.4 – Zeitlicher Zerfall eines Bestwerts: Wert · e^(−Δt/τ)
+ *
+ * @param ageMs Alter des Werts in Millisekunden
+ * @param tauDays Zerfallskonstante τ in Tagen
+ */
+export function decayed(value: number, ageMs: number, tauDays: number): number {
+  if (tauDays <= 0) return value
+  return value * Math.exp(-Math.max(0, ageMs) / (tauDays * DAY_MS))
+}
+
+/** A.4 – Aktueller Bestwert: Maximum der zerfallenen Werte. */
+export function currentBest(values: { value: number; at: number }[], now: number, tauDays: number): number {
+  return values.reduce((best, v) => Math.max(best, decayed(v.value, now - v.at, tauDays)), 0)
+}
+
+/**
+ * A.9 – Isometrische Übungen: Ziel ist die längste bisherige Haltezeit
+ * bei mindestens derselben effektiven Last.
+ */
+export function holdToBeat(history: { load: number; seconds: number }[], load: number): number {
+  return history.filter((h) => h.load >= load - 1e-9).reduce((m, h) => Math.max(m, h.seconds), 0)
+}
+
+/** A.10 – Deload: d · Ziel, d ∈ [0, 1] */
+export function deloadTarget(target: number, d: number): number {
+  return target * Math.min(1, Math.max(0, d))
+}

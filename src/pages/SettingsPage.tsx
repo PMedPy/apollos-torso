@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ExerciseManager } from '../components/ExerciseManager'
 import { Segmented } from '../components/Segmented'
+import { TemplateEditor } from '../components/TemplateEditor'
 import { useDb } from '../db/DbContext'
-import type { Language, ThemePreference } from '../db/model'
+import type { Language, Template, ThemePreference } from '../db/model'
 import { BackupError, backupFileName, createBackup, offerFile, parseBackup, restoreBackup } from '../lib/backup'
 import { APP_BRANCH, APP_COMMIT, APP_VERSION } from '../lib/env'
 import { formatDate, parseNumber } from '../lib/format'
@@ -22,6 +24,9 @@ export function SettingsPage({ trainingRunning, toast }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
 
   const latestWeight = useLiveQuery(() => db.bodyWeights.orderBy('date').last(), [db])
+  const templates = useLiveQuery(() => db.templates.orderBy('name').toArray(), [db]) ?? []
+  const [editingTemplate, setEditingTemplate] = useState<Template | null | 'new'>(null)
+  const [managing, setManaging] = useState(false)
   const [weightText, setWeightText] = useState<string | null>(null)
   const weightValue = weightText ?? (latestWeight ? String(latestWeight.kg) : '')
 
@@ -80,6 +85,40 @@ export function SettingsPage({ trainingRunning, toast }: Props) {
             {t('common.save')}
           </button>
         </div>
+      </div>
+
+      <div className="card stack">
+        <h2>{t('templates.title')}</h2>
+        {templates.length === 0 && <p className="muted small">{t('templates.empty')}</p>}
+        {templates.map((tpl) => (
+          <div key={tpl.id} className="row-between">
+            <span>
+              {tpl.name} <span className="muted small">· {t('templates.exercises', { count: tpl.items.length })}</span>
+            </span>
+            <span className="today-actions">
+              <button type="button" className="link-btn" onClick={() => setEditingTemplate(tpl)}>
+                {t('common.edit')}
+              </button>
+              <button
+                type="button"
+                className="link-btn danger"
+                onClick={() => window.confirm(t('templates.deleteConfirm', { name: tpl.name })) && void db.templates.delete(tpl.id)}
+              >
+                {t('common.delete')}
+              </button>
+            </span>
+          </div>
+        ))}
+        <button type="button" className="btn-secondary" onClick={() => setEditingTemplate('new')}>
+          {t('templates.new')}
+        </button>
+      </div>
+
+      <div className="card stack">
+        <h2>{t('exercises.title')}</h2>
+        <button type="button" className="btn-secondary" onClick={() => setManaging(true)}>
+          {t('exercises.manage')}
+        </button>
       </div>
 
       <div className="card stack">
@@ -155,6 +194,11 @@ export function SettingsPage({ trainingRunning, toast }: Props) {
           <dd>{APP_BRANCH}</dd>
         </dl>
       </div>
+
+      {editingTemplate !== null && (
+        <TemplateEditor template={editingTemplate === 'new' ? null : editingTemplate} onClose={() => setEditingTemplate(null)} />
+      )}
+      {managing && <ExerciseManager onClose={() => setManaging(false)} />}
     </section>
   )
 }

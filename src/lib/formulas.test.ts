@@ -58,3 +58,48 @@ describe('A.3 effectiveLoad', () => {
     expect(effectiveLoad(0.5, 80, 0)).toBe(40)
   })
 })
+
+import { currentBest, decayed, deloadTarget, holdToBeat } from './formulas'
+
+describe('A.4 Zerfall', () => {
+  const day = 24 * 3600 * 1000
+  it('nach τ Tagen bleibt etwa 37 %', () => {
+    expect(decayed(100, 60 * day, 60)).toBeCloseTo(100 / Math.E)
+  })
+  it('heute zählt voll', () => {
+    expect(decayed(100, 0, 60)).toBe(100)
+  })
+  it('aktueller Bestwert nimmt das Maximum nach Zerfall', () => {
+    const now = 100 * day
+    // alter hoher Wert (vor 90 Tagen) vs. frischer mittlerer Wert (gestern)
+    const v = currentBest(
+      [
+        { value: 120, at: now - 90 * day },
+        { value: 100, at: now - 1 * day },
+      ],
+      now,
+      60,
+    )
+    expect(v).toBeCloseTo(100 * Math.exp(-1 / 60))
+  })
+})
+
+describe('A.9 holdToBeat', () => {
+  it('nimmt nur Haltezeiten mit mindestens gleicher Last', () => {
+    const h = [
+      { load: 50, seconds: 60 },
+      { load: 60, seconds: 40 },
+      { load: 40, seconds: 90 },
+    ]
+    expect(holdToBeat(h, 50)).toBe(60)
+    expect(holdToBeat(h, 55)).toBe(40)
+    expect(holdToBeat(h, 70)).toBe(0)
+  })
+})
+
+describe('A.10 deloadTarget', () => {
+  it('0,85 heißt 85 % des Ziels', () => {
+    expect(deloadTarget(100, 0.85)).toBeCloseTo(85)
+    expect(deloadTarget(100, 1.5)).toBe(100)
+  })
+})

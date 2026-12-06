@@ -6,6 +6,8 @@
   /* Markenfarben */
   --color-accent-default: #8f473d; /* Standard-Akzent (DS-02) */
   --color-accent-focus: #1400f2;   /* Akzent im Fokus-Modus (FO-02) */
+  --color-accent-rest: #f56c27;    /* Akzent während Pausen (PZ-07) */
+  --on-accent-rest: #2b1206;       /* dunkle Schrift auf Orange (Kontrast ≈ 6:1, Weiß wäre ≈ 3:1) */
   --color-teal: #14a39a;        /* Blaugrün – nur das „+“ (DS-03) */
 
   /* Hell (Standard) */
@@ -68,4 +70,11 @@
 /* Fokus-Modus (FO-02, ab Phase 5) */
 :root[data-focus='on'] {
   --accent: var(--color-accent-focus);
+}
+
+/* Pausen (PZ-07): Akzent wechselt auf Orange, Hintergrund leicht getönt */
+.training.is-resting {
+  --accent: var(--color-accent-rest);
+  --on-accent: var(--on-accent-rest);
+  background: color-mix(in srgb, var(--color-accent-rest) 9%, var(--bg));
 }

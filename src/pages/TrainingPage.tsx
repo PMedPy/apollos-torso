@@ -7,12 +7,17 @@ import { RestRing } from '../components/RestRing'
 import { Sheet } from '../components/Sheet'
 import { Stepper } from '../components/Stepper'
 import { useDb } from '../db/DbContext'
-import type { Exercise, SetEntry } from '../db/model'
+import type { BodyWeightEntry, Exercise, SetEntry } from '../db/model'
+import { computeBests, setLoad, type Bests } from '../lib/bests'
 import { exerciseName } from '../lib/exercises'
 import { formatClock, formatKg } from '../lib/format'
+import { formatSetValues } from '../lib/setText'
+import { deloadTarget, estimate1RM, holdToBeat, repsToBeat } from '../lib/formulas'
 import type { LiveState } from '../lib/live'
 import { useNow } from '../lib/live'
+import { countTransitions, exerciseSequences, recommend } from '../lib/recommend'
 import { useSettings } from '../lib/settings'
+import { nextTemplateExercise } from '../lib/templates'
 import {
   defaultsForNextSet,
   deleteSession,
@@ -21,6 +26,7 @@ import {
   previousSessionSets,
   saveSet,
   sessionSets,
+  type SetValues,
 } from '../lib/training'
 
 const DEFAULT_SET_REST_SEC = 90
@@ -36,7 +42,7 @@ interface Props {
 
 type EntryMode = { kind: 'new' } | { kind: 'edit'; set: SetEntry }
 
-/** Trainingsseite (TR-03 bis TR-13, PZ-01 bis PZ-06). */
+/** Trainingsseite (TR-03 bis TR-14, PZ-01 bis PZ-06, EM-01 bis EM-03). */
 export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Props) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -44,8 +50,18 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   const settings = useSettings()
   const now = useNow(500)
 
-  const sets = useLiveQuery(() => sessionSets(db, live.sessionId), [db, live.sessionId]) ?? []
+  const setsQ = useLiveQuery(() => sessionSets(db, live.sessionId), [db, live.sessionId])
+  const allSetsQ = useLiveQuery(() => db.sets.toArray(), [db])
+  const bodyWeightsQ = useLiveQuery(() => db.bodyWeights.orderBy('date').toArray(), [db])
+  const sets = useMemo(() => setsQ ?? [], [setsQ])
+  const allSets = useMemo(() => allSetsQ ?? [], [allSetsQ])
+  const bodyWeights = useMemo(() => bodyWeightsQ ?? [], [bodyWeightsQ])
   const exercises = useLiveQuery(() => db.exercises.toArray(), [db])
+  const session = useLiveQuery(() => db.sessions.get(live.sessionId), [db, live.sessionId])
+  const template = useLiveQuery(
+    async () => (session?.templateId ? await db.templates.get(session.templateId) : undefined),
+    [db, session?.templateId],
+  )
   const exMap = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises])
 
   const current = live.currentExerciseId ? exMap.get(live.currentExerciseId) : undefined
@@ -61,17 +77,67 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   const focusToday = todayOf(focus?.id)
   const defaults = focus ? defaultsForNextSet(focus, previous, focusToday) : null
 
-  const [pickerOpen, setPickerOpen] = useState(() => live.transition && !live.nextExerciseId && !live.currentExerciseId)
+  // Zerfall nur minutengenau neu rechnen, nicht jede halbe Sekunde
+  const minute = Math.floor(now / 60000)
+  const bests = useMemo(
+    () =>
+      focus
+        ? computeBests(focus, allSets.filter((s) => s.exerciseId === focus.id), bodyWeights, minute * 60000, settings.decayTauDays)
+        : null,
+    [focus, allSets, bodyWeights, settings.decayTauDays, minute],
+  )
+
+  // ── Empfehlung der nächsten Übung (EM-01, A.13) bzw. nächste Template-Übung (TR-03) ──
+  const recommendations = useMemo(() => {
+    if (!live.transition) return []
+    const history = allSets.filter((s) => s.sessionId !== live.sessionId)
+    const counts = countTransitions(exerciseSequences(history))
+    const candidates = (exercises ?? []).filter((e) => !e.archived).map((e) => e.id)
+    const done = new Set(sets.map((s) => s.exerciseId))
+    return recommend(counts, live.currentExerciseId, candidates, done)
+  }, [live.transition, live.sessionId, live.currentExerciseId, allSets, exercises, sets])
+  // erst entscheiden, wenn Training und ggf. Template geladen sind
+  const ready = session !== undefined && setsQ !== undefined && (!session?.templateId || template !== undefined)
+  const templateNext = nextTemplateExercise(template, sets)
+  const autoNext = ready ? (templateNext ?? recommendations[0]?.exerciseId ?? null) : null
+
+  useEffect(() => {
+    if (ready && live.transition && !live.nextExerciseId && autoNext && exMap.has(autoNext)) {
+      patch({ nextExerciseId: autoNext, nextSource: templateNext ? 'template' : 'suggestion' })
+    }
+  }, [ready, live.transition, live.nextExerciseId, autoNext, templateNext, exMap, patch])
+
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerDismissed, setPickerDismissed] = useState(false)
   const [entry, setEntry] = useState<EntryMode | null>(null)
   const [rating, setRating] = useState(false)
   const [showToday, setShowToday] = useState(false)
 
-  // Eingabeblatt wiederherstellen, falls die App mit offenem Blatt geschlossen wurde
+  // Zu Beginn ohne Vorschlag direkt die Suche öffnen (bis sie einmal geschlossen wurde)
+  const autoPicker =
+    !pickerDismissed &&
+    exercises !== undefined &&
+    ready &&
+    live.transition &&
+    !live.currentExerciseId &&
+    !live.nextExerciseId &&
+    !autoNext
+  const closePicker = () => {
+    setPickerOpen(false)
+    setPickerDismissed(true)
+  }
+
   const entryOpen = entry !== null || live.pendingEnd !== null
   const entryMode: EntryMode = entry ?? { kind: 'new' }
+  const deloadOn = current ? (live.deloadIds ?? []).includes(current.id) : false
 
   // ── Pausen-Timer ──────────────────────────────────────────
   const restElapsed = live.restStartedAt ? (now - live.restStartedAt) / 1000 : 0
+  const resting =
+    live.setStartedAt === null &&
+    live.pendingEnd === null &&
+    live.restStartedAt !== null &&
+    (live.transition || todayOf(current?.id).length > 0)
   useRestAlarm(live.restStartedAt, live.restTargetSec, restElapsed, live.setStartedAt === null)
 
   const setRestTarget = (sec: number | null) => {
@@ -90,6 +156,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
     patch({
       currentExerciseId: next.id,
       nextExerciseId: null,
+      nextSource: undefined,
       transition: false,
       setStartedAt: Date.now(),
       pendingEnd: null,
@@ -99,13 +166,22 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
     patch({
       transition: true,
       nextExerciseId: null,
+      nextSource: undefined,
       restTargetSec: live.restStartedAt ? settings.transitionRestSec : live.restTargetSec,
     })
-  const backToCurrent = () => patch({ transition: false, nextExerciseId: null })
+  const backToCurrent = () => patch({ transition: false, nextExerciseId: null, nextSource: undefined })
+  const loadNext = (id: string) => patch({ nextExerciseId: id, nextSource: 'manual' })
+  const toggleDeload = () => {
+    if (!current) return
+    const ids = new Set(live.deloadIds ?? [])
+    if (ids.has(current.id)) ids.delete(current.id)
+    else ids.add(current.id)
+    patch({ deloadIds: [...ids] })
+  }
 
   const onPick = (ex: Exercise) => {
-    setPickerOpen(false)
-    if (live.transition) patch({ nextExerciseId: ex.id })
+    closePicker()
+    if (live.transition) loadNext(ex.id)
     else patch({ currentExerciseId: ex.id })
   }
 
@@ -131,6 +207,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
       <button type="button" className="icon-btn" aria-label={t('training.minimize')} onClick={onMinimize}>
         ‹
       </button>
+      {template && <span className="muted small">{template.name}</span>}
       <button type="button" className="link-btn" onClick={askFinish}>
         {t('training.finish')}
       </button>
@@ -147,7 +224,11 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
         <div className="training-center">
           <div className="muted small">{t('training.running')}</div>
           <div className="big-clock">{formatClock(elapsed)}</div>
-          {defaults && <NextSetLine ex={current} values={defaults} lang={lang} />}
+          {defaults && current.kind !== 'workout' && (
+            <div className="muted small">
+              {t('training.next')}: {formatSetValues({ addedWeightKg: defaults.weightKg, reps: defaults.reps, seconds: defaults.seconds }, current, lang)}
+            </div>
+          )}
         </div>
         <button type="button" className="btn-primary btn-big" onClick={finishSet}>
           {t('training.done')}
@@ -156,6 +237,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
     )
   } else if (live.transition) {
     // Pausenansicht mit Laden (TR-11a, Skizze C)
+    const alternatives = recommendations.filter((r) => r.exerciseId !== next?.id).slice(0, 3)
     body = (
       <>
         <div className="exercise-title">
@@ -174,7 +256,13 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
         </div>
         {next ? (
           <div className="loaded-card">
-            <div className="muted small">{t('training.loaded')}</div>
+            <div className="muted small">
+              {live.nextSource === 'template'
+                ? t('training.fromTemplate')
+                : live.nextSource === 'suggestion'
+                  ? t('training.suggested')
+                  : t('training.loaded')}
+            </div>
             <div className="loaded-row">
               <span className="loaded-name">{exerciseName(next, lang)}</span>
               <button type="button" className="link-btn" onClick={() => setPickerOpen(true)}>
@@ -182,6 +270,15 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
               </button>
             </div>
             <LastTime previous={previous} lang={lang} ex={next} />
+            {!template && alternatives.length > 0 && (
+              <div className="alt-chips">
+                {alternatives.map((r) => (
+                  <button key={r.exerciseId} type="button" className="chip" onClick={() => loadNext(r.exerciseId)}>
+                    {exerciseName(exMap.get(r.exerciseId), lang)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <button type="button" className="btn-secondary btn-big" onClick={() => setPickerOpen(true)}>
@@ -203,8 +300,8 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   } else if (current) {
     // Vollbild-Übung (TR-11, Skizze A)
     const today = todayOf(current.id)
-    const planned = Math.max(previous.length, today.length + 1)
-    const resting = live.restStartedAt !== null && today.length > 0
+    const targetSets = template?.items.find((i) => i.exerciseId === current.id)?.targetSets ?? 0
+    const planned = Math.max(previous.filter((s) => !s.warmup).length, today.length + 1, targetSets)
     body = (
       <>
         <ExerciseTitle
@@ -212,10 +309,22 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
           lang={lang}
           sub={current.primaryMuscles.concat(current.secondaryMuscles).map((m) => t(`muscle.${m}`)).join(' · ')}
         />
-        <div className="training-center">
-          {resting && <RestRing elapsedSec={restElapsed} targetSec={live.restTargetSec} />}
+        <div className={`training-center${resting ? ' is-compact' : ''}`}>
+          {resting && <RestRing elapsedSec={restElapsed} targetSec={live.restTargetSec} compact />}
           <div className="muted small">{t('training.setN', { n: today.length + 1 })}</div>
           {defaults && <NextSetBig ex={current} values={defaults} lang={lang} />}
+          {defaults && bests && (
+            <BestLine
+              ex={current}
+              bests={bests}
+              planned={defaults}
+              bodyWeights={bodyWeights}
+              deload={deloadOn}
+              deloadFactor={settings.deloadFactor}
+              now={now}
+              lang={lang}
+            />
+          )}
           <div className="set-dots" aria-hidden="true">
             {Array.from({ length: planned }, (_, i) => (
               <span key={i} className={`dot${i < today.length ? ' is-done' : ''}`} />
@@ -229,32 +338,42 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
             <button type="button" className="link-btn" onClick={() => setShowToday((v) => !v)}>
               {t('training.todaySets', { count: today.length })} {showToday ? '▴' : '▾'}
             </button>
-            {showToday &&
-              today.map((s) => (
-                <div key={s.id} className="today-row">
-                  <span>
-                    {s.warmup && <span aria-label={t('training.warmup')}>🚀 </span>}
-                    {t('training.setN', { n: s.setNumber })}
-                  </span>
-                  <span>{formatSetValues(s, current, lang, t('common.kg'))}</span>
-                  <span className="today-actions">
-                    <button type="button" className="link-btn" onClick={() => setEntry({ kind: 'edit', set: s })}>
-                      {t('common.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      className="link-btn danger"
-                      onClick={() => window.confirm(t('training.deleteConfirm')) && void deleteSet(db, s)}
-                    >
-                      {t('common.delete')}
-                    </button>
-                  </span>
-                </div>
-              ))}
+            {showToday && (
+              <div className="today-list">
+                {today.map((s) => (
+                  <div key={s.id} className="today-row">
+                    <span>
+                      {s.warmup && <span aria-label={t('training.warmup')}>🚀 </span>}
+                      {t('training.setN', { n: s.setNumber })}
+                    </span>
+                    <span>{formatSetValues(s, current, lang)}</span>
+                    <span className="today-actions">
+                      <button type="button" className="link-btn" onClick={() => setEntry({ kind: 'edit', set: s })}>
+                        {t('common.edit')}
+                      </button>
+                      <button
+                        type="button"
+                        className="link-btn danger"
+                        onClick={() => window.confirm(t('training.deleteConfirm')) && void deleteSet(db, s)}
+                      >
+                        {t('common.delete')}
+                      </button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
-        <RestChips value={live.restTargetSec} onChange={setRestTarget} />
+        <div className="exercise-tools">
+          {current.kind !== 'workout' && (
+            <button type="button" className={`chip deload-chip${deloadOn ? ' is-active' : ''}`} aria-pressed={deloadOn} onClick={toggleDeload}>
+              {t('training.deload')}
+            </button>
+          )}
+          <RestChips value={live.restTargetSec} onChange={setRestTarget} />
+        </div>
         <button type="button" className="btn-primary btn-big" onClick={startSet}>
           {t('training.start')}
         </button>
@@ -267,19 +386,30 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
     body = null
   }
 
+  const entryExercise = entryMode.kind === 'edit' ? exMap.get(entryMode.set.exerciseId) : current
+
   return (
-    <div className="training">
+    <div className={`training${resting ? ' is-resting' : ''}`}>
       {header}
       <div className="training-body">{body}</div>
 
-      <ExercisePicker open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={onPick} />
+      <ExercisePicker
+        open={pickerOpen || autoPicker}
+        onClose={closePicker}
+        onPick={onPick}
+        suggestedIds={live.transition ? recommendations.slice(0, 5).map((r) => r.exerciseId) : []}
+      />
 
-      {entryOpen && (current || entryMode.kind === 'edit') && (
+      {entryOpen && entryExercise && (
         <EntrySheet
           key={entryMode.kind === 'edit' ? entryMode.set.id : `new-${live.pendingEnd}`}
           mode={entryMode}
-          exercise={entryMode.kind === 'edit' ? exMap.get(entryMode.set.exerciseId)! : current!}
+          exercise={entryExercise}
           defaults={defaults}
+          bests={bests}
+          bodyWeights={bodyWeights}
+          deload={deloadOn}
+          now={now}
           setNumber={entryMode.kind === 'edit' ? entryMode.set.setNumber : todayOf(current?.id).length + 1}
           durationSec={
             entryMode.kind === 'edit'
@@ -323,6 +453,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
               reps: v.reps,
               seconds: v.seconds,
               warmup: v.warmup,
+              deload: deloadOn,
               plannedRestSec: restTarget,
             })
             setEntry(null)
@@ -364,14 +495,16 @@ function ExerciseTitle({ ex, lang, sub }: { ex: Exercise; lang: string; sub: str
   )
 }
 
-function formatSetValues(s: Pick<SetEntry, 'addedWeightKg' | 'reps' | 'seconds'>, ex: Exercise, lang: string, kg: string) {
-  const amount = ex.kind === 'isometric' ? `${s.seconds ?? 0} s` : `${s.reps ?? 0}`
-  const weight = ex.bodyweight && s.addedWeightKg === 0 ? '' : ` × ${formatKg(s.addedWeightKg, lang)} ${kg}`
-  return `${amount}${weight}`
-}
-
-function NextSetBig({ ex, values, lang }: { ex: Exercise; values: { weightKg: number; reps: number; seconds: number }; lang: string }) {
+function NextSetBig({ ex, values, lang }: { ex: Exercise; values: SetValues; lang: string }) {
   const { t } = useTranslation()
+  if (ex.kind === 'workout') {
+    return values.seconds > 0 ? (
+      <div className="next-big">
+        <span className="next-num">{formatClock(values.seconds)}</span>
+        <span className="next-unit">{t('training.lastTime')}</span>
+      </div>
+    ) : null
+  }
   return (
     <div className="next-big">
       <span className="next-num">{ex.kind === 'isometric' ? `${values.seconds} s` : values.reps}</span>
@@ -383,11 +516,51 @@ function NextSetBig({ ex, values, lang }: { ex: Exercise; values: { weightKg: nu
   )
 }
 
-function NextSetLine({ ex, values, lang }: { ex: Exercise; values: { weightKg: number; reps: number; seconds: number }; lang: string }) {
+/** Bestwert und Ziel für den nächsten Satz (TR-06, TR-07, A.2, A.9, A.10). */
+function BestLine({
+  ex,
+  bests,
+  planned,
+  bodyWeights,
+  deload,
+  deloadFactor,
+  now,
+  lang,
+}: {
+  ex: Exercise
+  bests: Bests
+  planned: SetValues
+  bodyWeights: BodyWeightEntry[]
+  deload: boolean
+  deloadFactor: number
+  now: number
+  lang: string
+}) {
   const { t } = useTranslation()
+  if (ex.kind === 'workout' || bests.allTime <= 0) return null
+  const load = setLoad({ addedWeightKg: planned.weightKg, start: now }, ex, bodyWeights)
+  if (ex.kind === 'isometric') {
+    const best = holdToBeat(bests.holds, load)
+    if (best <= 0) return null
+    const target = deload ? Math.round(deloadTarget(best, deloadFactor)) : best + 1
+    return (
+      <div className="best-line">
+        {deload ? t('training.deloadTarget', { value: `${target} s` }) : t('training.targetHold', { value: `${target} s` })}
+      </div>
+    )
+  }
+  const target1RM = deload ? deloadTarget(bests.current, deloadFactor) : bests.current
+  const reps = repsToBeat(target1RM, load)
   return (
-    <div className="muted small">
-      {t('training.next')}: {formatSetValues({ addedWeightKg: values.weightKg, reps: values.reps, seconds: values.seconds }, ex, lang, t('common.kg'))}
+    <div className="best-line">
+      <span>{t('training.best', { value: `${formatKg(Math.round(bests.current * 10) / 10, lang)} kg` })}</span>
+      <span className="best-target">
+        {Number.isFinite(reps)
+          ? deload
+            ? t('training.deloadTarget', { value: `${reps} ${t('common.reps')}` })
+            : t('training.targetReps', { count: reps })
+          : ''}
+      </span>
     </div>
   )
 }
@@ -397,7 +570,7 @@ function LastTime({ previous, lang, ex }: { previous: SetEntry[]; lang: string; 
   if (previous.length === 0) return <div className="muted small">{t('training.noHistory')}</div>
   return (
     <div className="muted small last-time">
-      {t('training.lastTime')}: {previous.map((s) => formatSetValues(s, ex, lang, t('common.kg'))).join(', ')}
+      {t('training.lastTime')}: {previous.map((s) => `${s.warmup ? '🚀' : ''}${formatSetValues(s, ex, lang)}`).join(', ')}
     </div>
   )
 }
@@ -405,7 +578,11 @@ function LastTime({ previous, lang, ex }: { previous: SetEntry[]; lang: string; 
 interface EntryProps {
   mode: EntryMode
   exercise: Exercise
-  defaults: { weightKg: number; reps: number; seconds: number } | null
+  defaults: SetValues | null
+  bests: Bests | null
+  bodyWeights: BodyWeightEntry[]
+  deload: boolean
+  now: number
   setNumber: number
   durationSec: number
   weightStep: number
@@ -414,15 +591,30 @@ interface EntryProps {
   onSave: (v: { weightKg: number; reps?: number; seconds?: number; warmup: boolean }) => Promise<void>
 }
 
-/** Eingabeblatt nach „Fertig“ (TR-04, TR-13). */
-function EntrySheet({ mode, exercise, defaults, setNumber, durationSec, weightStep, onCancel, onDiscard, onSave }: EntryProps) {
+/** Eingabeblatt nach „Fertig“ (TR-04, TR-13). Workouts: nur die Dauer (UE-02a). */
+function EntrySheet({
+  mode,
+  exercise,
+  defaults,
+  bests,
+  bodyWeights,
+  deload,
+  now,
+  setNumber,
+  durationSec,
+  weightStep,
+  onCancel,
+  onDiscard,
+  onSave,
+}: EntryProps) {
   const { t } = useTranslation()
-  const iso = exercise.kind === 'isometric'
+  const kind = exercise.kind
+  const timed = kind === 'isometric' || kind === 'workout'
   const init =
     mode.kind === 'edit'
       ? { weightKg: mode.set.addedWeightKg, reps: mode.set.reps ?? 0, seconds: mode.set.seconds ?? 0, warmup: mode.set.warmup }
       : {
-          weightKg: defaults?.weightKg ?? 0,
+          weightKg: kind === 'workout' ? 0 : (defaults?.weightKg ?? 0),
           reps: defaults?.reps ?? 8,
           seconds: Math.round(durationSec),
           warmup: false,
@@ -433,6 +625,14 @@ function EntrySheet({ mode, exercise, defaults, setNumber, durationSec, weightSt
   const [warmup, setWarmup] = useState(init.warmup)
   const [saving, setSaving] = useState(false)
 
+  // Live-Hinweis auf neuen Bestwert (ab P2)
+  let newBest = false
+  if (bests && bests.allTime > 0 && !warmup && !deload && mode.kind === 'new') {
+    const load = setLoad({ addedWeightKg: weight, start: now }, exercise, bodyWeights)
+    if (kind === 'dynamic') newBest = estimate1RM(load, reps) > bests.allTime + 1e-9
+    if (kind === 'isometric') newBest = seconds > holdToBeat(bests.holds, load)
+  }
+
   return (
     <Sheet open onClose={onCancel} label={t('training.entryTitle', { n: setNumber })}>
       <div className="stack">
@@ -440,9 +640,17 @@ function EntrySheet({ mode, exercise, defaults, setNumber, durationSec, weightSt
           <h2>{t(mode.kind === 'edit' ? 'training.editTitle' : 'training.entryTitle', { n: setNumber })}</h2>
           <span className="muted small">{t('training.setTime', { time: formatClock(durationSec) })}</span>
         </div>
-        <Stepper label={t('training.weight')} value={weight} step={weightStep} decimals={2} max={1000} onChange={setWeight} />
-        {iso ? (
-          <Stepper label={t('training.secondsLabel')} value={seconds} step={5} max={3600} onChange={setSeconds} />
+        {kind !== 'workout' && (
+          <Stepper label={t('training.weight')} value={weight} step={weightStep} decimals={2} max={1000} onChange={setWeight} />
+        )}
+        {timed ? (
+          <Stepper
+            label={`${kind === 'workout' ? t('training.durationLabel') : t('training.secondsLabel')} · ${formatClock(seconds)}`}
+            value={seconds}
+            step={kind === 'workout' ? 15 : 5}
+            max={4 * 3600}
+            onChange={setSeconds}
+          />
         ) : (
           <Stepper label={t('training.repsLabel')} value={reps} step={1} max={500} onChange={setReps} />
         )}
@@ -454,16 +662,21 @@ function EntrySheet({ mode, exercise, defaults, setNumber, durationSec, weightSt
           ) : (
             <span />
           )}
-          <button
-            type="button"
-            className={`rocket${warmup ? ' is-active' : ''}`}
-            aria-pressed={warmup}
-            aria-label={t('training.warmup')}
-            title={t('training.warmup')}
-            onClick={() => setWarmup((w) => !w)}
-          >
-            🚀
-          </button>
+          {newBest && <span className="new-best">🏆 {t('training.newBest')}</span>}
+          {kind !== 'workout' ? (
+            <button
+              type="button"
+              className={`rocket${warmup ? ' is-active' : ''}`}
+              aria-pressed={warmup}
+              aria-label={t('training.warmup')}
+              title={t('training.warmup')}
+              onClick={() => setWarmup((w) => !w)}
+            >
+              🚀
+            </button>
+          ) : (
+            <span />
+          )}
         </div>
         <button
           type="button"
@@ -471,7 +684,12 @@ function EntrySheet({ mode, exercise, defaults, setNumber, durationSec, weightSt
           disabled={saving}
           onClick={async () => {
             setSaving(true)
-            await onSave({ weightKg: weight, reps: iso ? undefined : reps, seconds: iso ? seconds : undefined, warmup })
+            await onSave({
+              weightKg: kind === 'workout' ? 0 : weight,
+              reps: timed ? undefined : reps,
+              seconds: timed ? seconds : undefined,
+              warmup: kind === 'workout' ? false : warmup,
+            })
           }}
         >
           {mode.kind === 'edit' ? t('common.save') : t('training.saveAndRest')}

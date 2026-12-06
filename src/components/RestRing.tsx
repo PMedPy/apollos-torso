@@ -4,10 +4,12 @@ import { formatClock } from '../lib/format'
 interface Props {
   elapsedSec: number
   targetSec: number | null
+  /** kleiner, z.B. auf der Übungsseite während der Satzpause */
+  compact?: boolean
 }
 
 /** Pausenuhr (Skizze C). Mit Ziel als Ring, ohne Ziel als offene Stoppuhr. */
-export function RestRing({ elapsedSec, targetSec }: Props) {
+export function RestRing({ elapsedSec, targetSec, compact }: Props) {
   const { t } = useTranslation()
   const r = 88
   const c = 2 * Math.PI * r
@@ -16,7 +18,7 @@ export function RestRing({ elapsedSec, targetSec }: Props) {
   const remaining = targetSec ? targetSec - elapsedSec : 0
 
   return (
-    <div className={`rest-ring${over ? ' is-over' : ''}`}>
+    <div className={`rest-ring${over ? ' is-over' : ''}${compact ? ' is-compact' : ''}`}>
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <circle cx="100" cy="100" r={r} className="rest-ring-track" />
         {targetSec !== null && (

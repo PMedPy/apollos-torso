@@ -4,7 +4,7 @@
 |---|---|
 | **Projekt** | ApollosTorso — übungszentrierte Fitness-Tracking-App |
 | **Repo / URL** | `apollos-torso` |
-| **Version** | 1.5 (Baseline) |
+| **Version** | 1.6 (Baseline) |
 | **Stand** | 23.11.2026 |
 | **Auftraggeber, Orchestrierung, User-Tests** | Paul Medebach |
 | **Implementierung** | Claude |
@@ -178,13 +178,14 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 |---|---|---|
 | UE-01 | Übungen können **innerhalb und außerhalb eines Trainings** angelegt werden. | P1 |
 | UE-02 | Jede Übung ist **dynamisch** (Wiederholungen) oder **isometrisch** (Haltezeit). | P1 |
+| UE-02a | **Workout** als dritte Kategorie neben Gewicht und Körpergewicht: Getrackt werden nur Muskelgruppen, Sätze und die Dauer (Start bis Fertig). Keine Gewichte, keine Wiederholungen, kein Bestwert. Beispiele: Dehnen, Ergometer, Handstand-Training, Bauch-Workout. Technisch `kind = 'workout'`, daher keine Schema-Migration. | P2 |
 | UE-03 | Jede Übung ist als **Gewichtsübung** oder **Körpergewichtsübung** markiert. Die Art hängt an der Übung, nicht am einzelnen Satz: Dips mit Gürtel bleiben eine Körpergewichtsübung. | P1 |
 | UE-04 | Jede Übung hat Haupt- und Neben-Tags aus den 12 Muskelgruppen (Kapitel 5). | P1 |
 | UE-05 | **Übungskatalog** mit ca. 50 häufigen Übungen. Pro Übung: deutscher und englischer Name, **Aliase** (z.B. „Pushups“, „Push-ups“ → Liegestütze), Typ, Gewicht/Körpergewicht, Faktor f, Haupt- und Neben-Tags. | P1 |
-| UE-06 | Die Werte für f werden mit Quellen recherchiert und im Repo dokumentiert. Bis dahin stehen vorläufige Werte im Katalog (`src/data/catalog.ts`); sie werden erst ab P2 für Berechnungen genutzt. | P1 / P2 |
+| UE-06 | Die Werte für f sind mit Herkunft in `docs/FAKTOREN.md` dokumentiert: gemessen, aus Segment-Anteilen abgeleitet oder geschätzt. | P2 |
 | UE-07 | **Vorschläge beim Anlegen:** unscharfe Suche über Namen und Aliase in beiden Sprachen. Treffer am Wortanfang werden bevorzugt, Tippfehler toleriert. Wird ein Vorschlag gewählt, sind alle Felder vorausgefüllt. | P1 |
 | UE-08 | Katalog-Übungen werden über ihre `katalogId` angezeigt und wechseln mit der Sprache. Eigene Übungen behalten den eingetippten Namen. | P1 |
-| UE-09 | Übungen können bearbeitet und archiviert werden. Archivierte Übungen bleiben in der Statistik erhalten. | P2 |
+| UE-09 | **Übungen verwalten** (Einstellungen): umbenennen (auch Katalogübungen), Kategorie, Art, Faktor f und Muskeln ändern, archivieren und wiederherstellen. Archivierte Übungen bleiben im Verlauf und in der Statistik erhalten. | P2 |
 
 ### 6.3 Trainingsablauf (TR)
 
@@ -192,7 +193,7 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 |---|---|---|
 | TR-01 | Training starten per **One-Click** (freies Training) über das blaugrüne „+“. | P1 |
 | TR-02 | Training starten per **Template**. | P2 |
-| TR-03 | **Schrotflinten-Prinzip:** In der Pause zwischen zwei Übungen wird die nächste Übung **geladen** (ausgewählt). Mit dem Start ihres ersten Satzes wird sie **abgefeuert**. Mit Template ist die nächste Übung automatisch geladen, ohne Template schlägt der Algorithmus eine vor (ab P5). | P1 |
+| TR-03 | **Schrotflinten-Prinzip:** In der Pause zwischen zwei Übungen wird die nächste Übung **geladen** (ausgewählt). Mit dem Start ihres ersten Satzes wird sie **abgefeuert**. Mit Template ist die nächste Template-Übung automatisch geladen („Aus dem Template“), ohne Template die Empfehlung des Algorithmus („Vorschlag“, EM-01) mit bis zu drei Alternativen. | P1 / P2 |
 | TR-04 | Pro Satz: Tap auf **Start**, Tap auf **Fertig**. Danach fährt ein **Eingabeblatt** von unten hoch mit Plus/Minus-Reglern für **Gewicht** und **Wiederholungen** (bzw. Haltezeit). Ein Tap auf die Zahl öffnet die Tastatur. „Speichern“ speichert den Satz und startet direkt die Pause. | P1 |
 | TR-04a | Das Feld heißt immer **„Gewicht“**, auch bei Körpergewichtsübungen (dort ist das zusätzliche Gewicht gemeint, z.B. ein Dip-Gürtel). | P1 |
 | TR-04b | **Standardwerte Satz für Satz:** Satz n übernimmt Gewicht **und** Wiederholungen von Satz n derselben Übung im letzten Training, in dem sie vorkam. Beispiel: letztes Mal 10 × 60 kg, 12 × 56 kg, 8 × 56 kg → heute sind Satz 1 bis 3 genau so vorausgefüllt. Hat das heutige Training mehr Sätze als das letzte, übernimmt der zusätzliche Satz die Werte des vorherigen Satzes von heute. Aufwärmsätze werden dabei mitgezählt, damit die Reihenfolge stimmt. | P1 |
@@ -200,11 +201,11 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | TR-04d | Gewichtsschritte der Plus/Minus-Regler: Standard 2,5 kg, in den Einstellungen änderbar. | P1 |
 | TR-04e | Die App **empfiehlt kein höheres Gewicht** zur Progression. Das Ziel ist immer eine Wiederholungszahl beim gewählten Gewicht. Eine Gewichtsempfehlung kommt höchstens später als erweiterte Option (EI-08). | P1 |
 | TR-05 | Bei isometrischen Übungen läuft zwischen Start und Fertig eine sichtbare Stoppuhr. Die Haltezeit ergibt sich daraus und ist korrigierbar. | P1 |
-| TR-06 | Pro Übung werden während des Trainings angezeigt: **Bestwert** und die **nötigen Wiederholungen bzw. die nötige Zeit**, um ihn zu schlagen (FORMELN.md, A.2 und A.9). | P2 |
-| TR-07 | **Deload-Slider pro Übung:** normaler Bestwert oder Deload. Im Deload-Modus wird das Ziel mit dem Deload-Faktor multipliziert (A.10). Sätze werden als Deload markiert. | P2 |
+| TR-06 | Pro Übung werden während des Trainings angezeigt: **aktueller Bestwert** und die **nötigen Wiederholungen bzw. die nötige Zeit**, um ihn beim vorausgefüllten Gewicht zu schlagen (FORMELN.md, A.2, A.4, A.9). Im Eingabeblatt erscheint live „Neuer Bestwert“, wenn die eingetragenen Werte den Allzeit-Bestwert übertreffen. | P2 |
+| TR-07 | **Deload pro Übung** (Chip auf der Übungsseite): Im Deload-Modus wird das Ziel mit dem Deload-Faktor multipliziert (A.10). Sätze werden als Deload markiert und zählen nicht für Bestwerte. | P2 |
 | TR-08 | Am Ende des Trainings: Frage „Wie war das Training?“ mit Bewertung von **1 bis 10**. | P1 |
 | TR-09 | Ein laufendes Training übersteht das Schließen der App und einen Neustart des Handys (sofortige Speicherung jedes Satzes). | P1 |
-| TR-10 | Sätze können nachträglich korrigiert oder gelöscht werden, über eine aufklappbare Zeile mit den heutigen Sätzen der Übung. | P1 |
+| TR-10 | Sätze können nachträglich korrigiert oder gelöscht werden, über eine aufklappbare Liste mit den heutigen Sätzen der Übung. Ab drei Sätzen scrollt die Liste in sich, damit die Übungsseite nicht scrollt. | P1 / P2 |
 | TR-11 | **Layout der Trainingsseite:** eine Übung im **Vollbild** (Skizze A): Übungsname, Ziel groß in der Mitte, Satz-Punkte, darunter Pausen-Chip und großer Start-Button. Keine Reizüberflutung. | P1 |
 | TR-11a | **Pausenansicht** (Skizze C): Pausenuhr in der Mitte. Zwischen zwei Übungen ist unten die nächste Übung **geladen** (änderbar), ein Tap auf „Abfeuern“ startet ihren ersten Satz. | P1 |
 | TR-12 | **Trainingsansicht per kräftigem Ziehen** nach oben/unten: zeigt das ganze Training (bisherige Übungen, Pausen, bei Template auch kommende) zum Auswählen. Die Seite wird ab P1 als Stapel aus Ebenen aufgebaut, damit die Geste später ohne Umbau dazukommt. | später (P4/P5) |
@@ -221,6 +222,7 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | PZ-04 | Die **Satzpause wird pro Übung gemerkt** und beim nächsten Mal vorausgewählt. Die **Wechselpause** hat einen allgemeinen Standard in den Einstellungen. | P2 |
 | PZ-05 | **Kein Always-on-Display.** Der Timer basiert auf Zeitstempeln und zeigt nach dem Entsperren die korrekte Zeit bzw. die Überschreitung. Ton/Vibration am Timer-Ende nur bei offener App (Vibration nur Android). Wer einen Alarm bei gesperrtem Bildschirm braucht, nutzt die iOS-Uhr oder eine längere Display-Laufzeit. | P1 |
 | PZ-06 | Getrackt werden drei Zeitarten: **Satzzeit** (Start → Fertig), **Satzpause** (Fertig → nächster Start derselben Übung), **Wechselzeit** (letzter Fertig einer Übung → erster Start der nächsten). | P1 |
+| PZ-07 | **Pausenfarbe:** Während einer Pause (Satz- oder Wechselpause) wechselt der Akzent auf Orange `#F56C27`, mit dunkler Schrift auf Buttons und leicht getöntem Hintergrund. So sind Satz und Pause nicht zu verwechseln. | P2 |
 
 ### 6.5 Bestwerte & Metriken (ME)
 
@@ -255,17 +257,17 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 
 | ID | Anforderung | Phase |
 |---|---|---|
-| TP-01 | Template aus einem abgeschlossenen Training erstellen. | P2 |
-| TP-02 | Template von Grund auf neu erstellen. | P2 |
+| TP-01 | Template aus einem abgeschlossenen Training erstellen (Verlauf → „Als Template speichern“). Zielsätze ohne Aufwärmsätze. | P2 |
+| TP-02 | Template von Grund auf neu erstellen und bearbeiten (Einstellungen → Templates): Reihenfolge, Zielsätze, Übungen. Beim Training-Start mit vorhandenen Templates erscheint die Auswahl „Freies Training“ oder ein Template. | P2 |
 | TP-03 | Template aus den letzten 10 Trainings generieren (Markov-Modell, A.13). | P5 |
 
 ### 6.8 Empfehlungen (EM)
 
 | ID | Anforderung | Phase |
 |---|---|---|
-| EM-01 | Beim Laden der nächsten Übung in einem freien Training wird eine Übung empfohlen. | P5 |
-| EM-02 | Algorithmus: **Markov-Kette erster Ordnung** über Übungsübergänge (A.13). Logit = log(Anzahl + 1), Auswahl per Softmax mit Temperatur. Keine KI. | P5 |
-| EM-03 | Ohne Daten (neue Nutzer) wird nach Häufigkeit bzw. Katalog-Standard empfohlen. | P5 |
+| EM-01 | Beim Laden der nächsten Übung in einem freien Training wird eine Übung empfohlen und vorgeladen. Die Übungssuche zeigt ohne Suchtext die Empfehlungen zuerst. | P2 (vorgezogen) |
+| EM-02 | Algorithmus: **Markov-Kette erster Ordnung** über Übungsübergänge (A.13). Logit = log(Anzahl + 1), Auswahl per Softmax mit Temperatur. Heute schon gemachte Übungen werden ausgeschlossen. Keine KI. | P2 (vorgezogen) |
+| EM-03 | Ohne Übergang von der aktuellen Übung wird nach Gesamthäufigkeit empfohlen, ohne Daten gar nicht. | P2 (vorgezogen) |
 
 ### 6.9 Fokus-Modus (FO)
 
@@ -317,6 +319,7 @@ Am 25.11. gestrichen: Jede Person nutzt ein eigenes Handy, ein gemeinsames Gerä
 | DS-05 | **Dropdowns als Bubbles** im Stil der Obsidian Graph View, ohne Verbindungslinien: Optionen ploppen als Bubbles auf, lassen sich spielerisch ziehen und werden über eine Gravitationsfunktion zum Ursprungsbutton zurückgezogen. Die Beschriftung zeigt jeweils vom Bildschirmrand weg. Gilt auch für das Pausen-Dropdown. | P4 |
 | DS-06 | Die Bubble-Designsprache taucht auch an anderen Stellen der App auf. | P4 |
 | DS-07 | App-Icon und Belvedere-Icon: stilisierter Torso, eigene Gestaltung. | P4 |
+| DS-08 | **App-Icon:** stilisierter Belvedere-Torso in Steinfarbe auf `#8F473D` (`docs/icon-belvedere-torso.svg`). Das Belvedere-Icon der Menüleiste nutzt dieselbe Form als Linienzeichnung. | P2 |
 
 ---
 
@@ -331,6 +334,7 @@ Am 25.11. gestrichen: Jede Person nutzt ein eigenes Handy, ein gemeinsames Gerä
 | NF-05 | **Offline:** Alle Funktionen ohne Netz. |
 | NF-06 | **Nachvollziehbarkeit:** Jede Formel steht in [`FORMELN.md`](FORMELN.md) und hat einen Unit-Test. |
 | NF-07 | **Bedienbarkeit:** Touch-Flächen mindestens 44 × 44 pt, Kernfunktionen mit einer Hand erreichbar. |
+| NF-08 | **Updates:** Die App sucht beim Zurückkehren und stündlich nach einer neuen Version, lädt sie automatisch und zeigt einmalig „Neue Version geladen“. | P2 |
 
 ---
 
@@ -460,3 +464,4 @@ Cloudflare baut und deployt automatisch bei jedem Push. Lokal braucht man die Be
 | 1.3 | 23.11.2026 | Akzentfarben festgelegt: Standard `#8F473D`, Fokus-Modus `#1400F2` (DS-02, FO-02). |
 | 1.4 | 25.11.2026 | O-1 bis O-3 entschieden. Eingabeblatt mit Standardwerten Satz für Satz aus dem letzten Training, ohne Historie 8 Wdh / 50 kg (TR-04a–e), Layout der Trainingsseite (TR-11, TR-11a), Trainingsansicht später (TR-12), Aufwärmsätze (TR-13). Keine Gewichtsempfehlung, später optional (EI-08). Vorübergehende Profile Süßbär/Ostnase (PF-01–04). |
 | 1.5 | 25.11.2026 | Profile gestrichen, jede Person nutzt ihr eigenes Handy (6.10a). Trainings löschen ergänzt (TR-14). Faktoren f vorläufig bis P2 (UE-06). |
+| 1.6 | 06.12.2026 | Feedback nach vier Trainings: Pausenfarbe Orange (PZ-07), scrollbare Satzliste (TR-10), Workout-Kategorie (UE-02a). Phase 2 umgesetzt (TR-06, TR-07, TP-01, TP-02, UE-09, UE-06 mit `FAKTOREN.md`). Empfehlung EM-01–03 aus P5 vorgezogen. App-Icon (DS-08), Update-Hinweis (NF-08). **Schema v2:** Migration setzt die Faktoren f der Katalogübungen auf die belegten Werte. |

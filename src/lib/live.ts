@@ -22,6 +22,10 @@ export interface LiveState {
   restTargetSec: number | null
   /** Beginn der Pause; null = noch keine (vor dem ersten Satz) */
   restStartedAt: number | null
+  /** woher die geladene Übung kommt (Anzeige „Vorschlag“, „Aus dem Template“) */
+  nextSource?: 'template' | 'suggestion' | 'manual'
+  /** Übungen, die in diesem Training im Deload-Modus laufen (TR-07) */
+  deloadIds?: string[]
 }
 
 const KEY = 'apollos-torso:live'
