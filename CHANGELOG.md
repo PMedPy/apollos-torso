@@ -4,6 +4,17 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Ve
 
 ## [Unveröffentlicht]
 
+### Version 0.3 – Belvedere, erste Statistiken
+
+- Kennzahlen für diese Woche und diesen Monat: Trainings, Sätze, Volumen, Trainingszeit (ST-05)
+- Wochen-Matrix: ein Kästchen pro Woche, hell- bis tiefgrün nach Sätzen; feste Stufen, ab 8 Trainingswochen an die eigenen Daten angepasst (ST-08)
+- Sätze pro Muskelgruppe bzw. Region, diese und letzte Woche, mit Band bei 10–20 Sätzen (ST-06, A.12)
+- Letztes Training: Δ% pro Übung gegenüber dem Mittel der letzten 3 Male (ST-09, A.11)
+- Übungsverlauf als Kurve, roh oder ermüdungsbereinigt (ST-02, A.6 mit Platzhaltern)
+- Zeit: Satzzeit, Satzpausen und Wechsel der letzten Trainings, Ø Satzpause pro Übung (ST-03, ST-04)
+- Workouts und Aufwärmsätze zählen nicht in Satz- und Muskelstatistiken
+- Fix: lange Muskel-Listen überlappten in der Übungsauswahl
+
 ### Version 0.2 – Feedback, Phase 2, Empfehlungen
 
 - Pausen in Orange `#F56C27`, damit Satz und Pause nicht verwechselt werden (PZ-07)
