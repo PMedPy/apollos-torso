@@ -5,7 +5,7 @@ import type { ApollosDb } from '../db/db'
 
 export const BACKUP_FORMAT = 1
 
-const TABLES = ['exercises', 'sessions', 'sets', 'templates', 'bodyWeights', 'settings'] as const
+const TABLES = ['exercises', 'sessions', 'sets', 'templates', 'bodyWeights', 'settings', 'journal'] as const
 type TableName = (typeof TABLES)[number]
 
 export interface Backup {
@@ -45,6 +45,8 @@ export function parseBackup(text: string): Backup {
     throw new BackupError('notBackup')
   }
   if (typeof b.format !== 'number' || b.format > BACKUP_FORMAT) throw new BackupError('tooNew')
+  // Backups vor v0.4.1 kennen das Tagebuch noch nicht
+  b.tables.journal ??= []
   for (const t of TABLES) {
     if (!Array.isArray(b.tables[t])) throw new BackupError('notBackup')
   }

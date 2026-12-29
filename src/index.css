@@ -593,6 +593,47 @@ p {
 .session-actions { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0 calc(-1 * var(--space-2)); }
 .session-head strong { overflow-wrap: anywhere; }
 
+/* Notiz und Tagebuch (TB-01 bis TB-06) */
+.training-center { position: relative; }
+.note-dot { position: absolute; right: -6px; top: 50%; margin-top: -24px; width: 48px; height: 48px; padding: 0; border: 0; background: none; display: grid; place-items: center; z-index: 1; }
+.note-dot > span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-strong); color: var(--text-muted); transition: transform var(--duration) var(--ease-out), background var(--duration) var(--ease-out); }
+.note-dot.is-written > span { background: var(--accent); color: var(--on-accent); }
+.note-dot:active > span { transform: scale(0.86); }
+.note-dot.is-open { outline: none; }
+.note-dot.is-open > span { opacity: 0; }
+.note-backdrop { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: rgba(0, 0, 0, 0.12); animation: fade var(--duration) var(--ease-out); }
+.note-panel {
+  --note-h: min(66.7dvh, calc(var(--visible, 100dvh) - env(safe-area-inset-top) - var(--space-5)));
+  position: absolute;
+  left: max(var(--space-4), calc(50% - 264px));
+  right: max(var(--space-4), calc(50% - 264px));
+  top: calc(var(--visible-top, 0px) + (var(--visible, 100dvh) - var(--note-h)) / 2);
+  height: var(--note-h);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: var(--bg) var(--grain);
+  background-size: 160px 160px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+  touch-action: none;
+  cursor: grab;
+  transition: transform var(--duration) var(--ease-out);
+}
+/* Der Punkt in der Ecke: hierhin schrumpft die Fläche zurück */
+.note-min { width: 44px; height: 44px; flex: none; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.note-min > span { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); transition: transform var(--duration) var(--ease-out); }
+.note-min:active > span { transform: scale(0.7); }
+.note-title { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font-family: var(--font-serif); font-size: 1.35rem; font-weight: 600; }
+.note-text { flex: 1; min-height: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 1.05rem; line-height: 1.55; resize: none; touch-action: pan-y; overscroll-behavior: contain; }
+.note-title:focus, .note-text:focus { outline: none; }
+.journal-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: var(--space-1); max-width: 100%; }
+.journal-text.is-clipped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.journal-edit { flex: 1; min-height: 0; }
+.journal-area { flex: 1; min-height: 120px; padding: var(--space-3) var(--space-4); line-height: 1.5; resize: none; }
+
 /* Rilke (EE-01 bis EE-03) */
 .wordmark.is-holdable { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .splash, .poem { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; }

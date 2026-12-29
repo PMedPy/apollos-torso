@@ -95,6 +95,33 @@ describe('Migration v1 → v2 (NF-02)', () => {
     expect((await db.exercises.get('b'))?.bodyweightFactor).toBe(0.8)
     expect((await db.exercises.get('c'))?.bodyweightFactor).toBe(0)
     expect(await db.sets.get('s1')).toMatchObject({ reps: 10, exerciseId: 'a' })
-    expect(db.verno).toBe(2)
+    expect(db.verno).toBe(3)
+  })
+})
+
+describe('Migration v2 → v3 (NF-02)', () => {
+  it('ergänzt das Tagebuch und lässt Trainings und Sätze unverändert', async () => {
+    const name = `mig3-${Date.now()}`
+    const v2 = new Dexie(name)
+    v2.version(2).stores({
+      exercises: 'id, catalogId, archived',
+      sessions: 'id, start, templateId',
+      sets: 'id, sessionId, exerciseId, start, [exerciseId+start]',
+      templates: 'id, name',
+      bodyWeights: 'date',
+      settings: 'id',
+    })
+    await v2.open()
+    const session = { id: 's', name: 'Push-Tag', start: 1, end: 9, rating: 8, focusMuscles: [] }
+    const set = { id: 'x', sessionId: 's', exerciseId: 'a', exercisePosition: 1, setNumber: 1, start: 1, end: 2, reps: 10, addedWeightKg: 60, deload: false, warmup: false }
+    await v2.table('sessions').add(session)
+    await v2.table('sets').add(set)
+    v2.close()
+
+    const db = new ApollosDb(name)
+    opened.push(db)
+    expect(await db.sessions.toArray()).toEqual([session])
+    expect(await db.sets.toArray()).toEqual([set])
+    expect(await db.journal.count()).toBe(0)
   })
 })

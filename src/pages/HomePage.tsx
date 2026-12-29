@@ -1,11 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Journal } from '../components/Journal'
 import { RenameSheet } from '../components/NameSheets'
+import { Segmented } from '../components/Segmented'
 import { useDb } from '../db/DbContext'
 import type { Exercise, Session, SetEntry } from '../db/model'
 import { exerciseName } from '../lib/exercises'
 import { formatClock, formatDate, formatTime } from '../lib/format'
+import { isWritten } from '../lib/journal'
 import { formatSetValues } from '../lib/setText'
 import { saveTemplateFromSession } from '../lib/templates'
 import { useLongPress } from '../lib/longPress'
@@ -19,10 +22,11 @@ interface Props {
   onLogoHold: () => void
 }
 
-/** Startseite mit laufendem Training und Verlauf. */
+/** Startseite mit laufendem Training und Verlauf, umschaltbar auf das Tagebuch (TB-05). */
 export function HomePage({ running, onOpenTraining, toast, onLogoHold }: Props) {
   const { t, i18n } = useTranslation()
   const db = useDb()
+  const [view, setView] = useState<'training' | 'journal'>('training')
   const lang = i18n.language
   const hold = useLongPress(onLogoHold)
   const active = useLiveQuery(() => getActiveSession(db), [db])
@@ -51,6 +55,16 @@ export function HomePage({ running, onOpenTraining, toast, onLogoHold }: Props) 
         <p className="motto">{t('app.motto')}</p>
       </header>
 
+      <Segmented
+        label={t('journal.switch')}
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'training', label: t('journal.viewTraining') },
+          { value: 'journal', label: t('journal.viewJournal') },
+        ]}
+      />
+
       {runningSince !== null && (
         <button type="button" className="card running-card" onClick={onOpenTraining}>
           <span className="running-dot" aria-hidden="true" />
@@ -62,17 +76,23 @@ export function HomePage({ running, onOpenTraining, toast, onLogoHold }: Props) 
         </button>
       )}
 
-      {data && data.sessions.length === 0 && runningSince === null && (
-        <div className="card">
-          <h2>{t('home.emptyTitle')}</h2>
-          <p className="muted">{t('home.emptyText')}</p>
-        </div>
-      )}
+      {view === 'journal' ? (
+        <Journal />
+      ) : (
+        <>
+          {data && data.sessions.length === 0 && runningSince === null && (
+            <div className="card">
+              <h2>{t('home.emptyTitle')}</h2>
+              <p className="muted">{t('home.emptyText')}</p>
+            </div>
+          )}
 
-      {data && data.sessions.length > 0 && <h2 className="section-title">{t('home.history')}</h2>}
-      {data?.sessions.map((s) => (
-        <SessionCard key={s.id} session={s} sets={setsBySession.get(s.id) ?? []} exMap={exMap} lang={lang} toast={toast} />
-      ))}
+          {data && data.sessions.length > 0 && <h2 className="section-title">{t('home.history')}</h2>}
+          {data?.sessions.map((s) => (
+            <SessionCard key={s.id} session={s} sets={setsBySession.get(s.id) ?? []} exMap={exMap} lang={lang} toast={toast} />
+          ))}
+        </>
+      )}
     </section>
   )
 }
@@ -96,6 +116,12 @@ function SessionCard({
   const [renaming, setRenaming] = useState(false)
   const duration = ((session.end ?? session.start) - session.start) / 1000
   const split = timeSplit(sets)
+
+  const remove = async () => {
+    const note = await db.journal.get(session.id)
+    const hint = note && isWritten(note) ? ` ${t('journal.staysHint')}` : ''
+    if (window.confirm(t('home.deleteConfirm') + hint)) await deleteSession(db, session.id)
+  }
 
   // Sätze nach Übungsposition gruppieren
   const groups: { position: number; exercise?: Exercise; sets: SetEntry[] }[] = []
@@ -161,7 +187,7 @@ function SessionCard({
             <button
               type="button"
               className="link-btn danger"
-              onClick={() => window.confirm(t('home.deleteConfirm')) && void deleteSession(db, session.id)}
+              onClick={() => void remove()}
             >
               {t('home.deleteTraining')}
             </button>

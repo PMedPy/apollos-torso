@@ -4,6 +4,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Ve
 
 ## [Unveröffentlicht]
 
+### Version 0.4.1 – Notiz und Trainingstagebuch
+
+- Schwebende Notiz im Training: kleiner Punkt, aus dem eine frei schwebende Fläche aufploppt; kleiner Wisch verschiebt sie, großzügiger Wisch in jede Richtung verkleinert sie wieder (TB-01–03)
+- Startseite mit Umschalter „Training“ / „Tagebuch“ (TB-05)
+- Titel während und nach dem Training, sonst Datum (TB-06)
+- Notizen bleiben erhalten, wenn das Training gelöscht wird (TB-07)
+- Schema v3: neue Tabelle `journal`; Backups enthalten das Tagebuch, ältere Backups bleiben lesbar
+
 ### Version 0.4 – Bestwert neu, Push, Design & Animation
 
 - Aktueller Bestwert = bester Satz der letzten 5 Ausführungen einer Übung, ohne Aufwärm- und Deload-Sätze, ohne zeitlichen Zerfall (ME-05, A.4)

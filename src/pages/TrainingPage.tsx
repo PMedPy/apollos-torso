@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { RestBubbles } from '../components/RestBubbles'
 import { RestRing } from '../components/RestRing'
 import { Sheet } from '../components/Sheet'
 import { Stepper } from '../components/Stepper'
+import { NoteDot, NotePanel } from '../components/WorkoutNote'
 import { useDb } from '../db/DbContext'
 import type { BodyWeightEntry, Exercise, SetEntry } from '../db/model'
 import { computeBests, setLoad, type Bests } from '../lib/bests'
@@ -13,11 +14,13 @@ import { exerciseName } from '../lib/exercises'
 import { formatClock, formatKg } from '../lib/format'
 import { formatSetValues } from '../lib/setText'
 import { deloadTarget, estimate1RM, holdToBeat, repsToBeat } from '../lib/formulas'
+import { closeNote, isWritten } from '../lib/journal'
 import type { LiveState } from '../lib/live'
 import { useNow } from '../lib/live'
 import { countTransitions, exerciseSequences, recommend } from '../lib/recommend'
 import { useSettings } from '../lib/settings'
 import { nextTemplateExercise } from '../lib/templates'
+import { useWorkoutNote } from '../lib/workoutNote'
 import {
   defaultsForNextSet,
   deleteSession,
@@ -111,6 +114,9 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   const [entry, setEntry] = useState<EntryMode | null>(null)
   const [rating, setRating] = useState(false)
   const [showToday, setShowToday] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const dotRef = useRef<HTMLSpanElement>(null)
+  const { note, change: changeNote } = useWorkoutNote(live.sessionId, session?.start)
 
   // Zu Beginn ohne Vorschlag direkt die Suche öffnen (bis sie einmal geschlossen wurde)
   const autoPicker =
@@ -190,15 +196,20 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   const finish = async (value: number | undefined) => {
     setRating(false)
     const kept = await finishSession(db, live.sessionId, value)
+    const noted = await closeNote(db, live.sessionId)
     if (kept) onFinished(null, { suggestion: template?.name ?? '' })
-    else onFinished(t('training.emptyDiscarded'))
+    else onFinished(t(noted ? 'journal.emptyKept' : 'training.emptyDiscarded'))
   }
   const discardTraining = async () => {
-    if (!window.confirm(t('training.discardConfirm'))) return
+    const hint = note && isWritten(note) ? ` ${t('journal.staysHint')}` : ''
+    if (!window.confirm(t('training.discardConfirm') + hint)) return
     setRating(false)
     await deleteSession(db, live.sessionId)
+    await closeNote(db, live.sessionId)
     onFinished(t('training.discarded'))
   }
+
+  const noteDot = <NoteDot note={note} open={noteOpen} dotRef={dotRef} onOpen={() => setNoteOpen(true)} />
 
   // ── Ansichten ─────────────────────────────────────────────
   const header = (
@@ -221,6 +232,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
       <>
         <ExerciseTitle ex={current} lang={lang} sub={t('training.setN', { n: todayOf(current.id).length + 1 })} />
         <div className="training-center">
+          {noteDot}
           <div className="muted small">{t('training.running')}</div>
           <div className="big-clock">{formatClock(elapsed)}</div>
           {defaults && current.kind !== 'workout' && (
@@ -246,6 +258,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
           </p>
         </div>
         <div className="training-center">
+          {noteDot}
           {live.restStartedAt && (
             <>
               <RestRing elapsedSec={restElapsed} targetSec={live.restTargetSec} />
@@ -309,6 +322,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
           sub={current.primaryMuscles.concat(current.secondaryMuscles).map((m) => t(`muscle.${m}`)).join(' · ')}
         />
         <div className={`training-center${resting ? ' is-compact' : ''}`}>
+          {noteDot}
           {resting && <RestRing elapsedSec={restElapsed} targetSec={live.restTargetSec} compact />}
           <div className="muted small">{t('training.setN', { n: today.length + 1 })}</div>
           {defaults && <NextSetBig ex={current} values={defaults} lang={lang} />}
@@ -391,6 +405,9 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
     <div className={`training${resting ? ' is-resting' : ''}`}>
       {header}
       <div className="training-body">{body}</div>
+      {noteOpen && note && session && (
+        <NotePanel note={note} start={session.start} dotRef={dotRef} onChange={changeNote} onClose={() => setNoteOpen(false)} />
+      )}
 
       <ExercisePicker
         open={pickerOpen || autoPicker}

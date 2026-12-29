@@ -3,6 +3,7 @@ import { CATALOG_BY_ID } from '../data/catalog'
 import type {
   BodyWeightEntry,
   Exercise,
+  JournalEntry,
   Session,
   SetEntry,
   Settings,
@@ -22,6 +23,7 @@ export class ApollosDb extends Dexie {
   sets!: EntityTable<SetEntry, 'id'>
   templates!: EntityTable<Template, 'id'>
   bodyWeights!: EntityTable<BodyWeightEntry, 'date'>
+  journal!: EntityTable<JournalEntry, 'sessionId'>
   settings!: EntityTable<Settings, 'id'>
 
   constructor(name = 'apollos-torso') {
@@ -52,6 +54,9 @@ export class ApollosDb extends Dexie {
             if (c && ex.bodyweight && c.bodyweight) ex.bodyweightFactor = c.f
           }),
       )
+
+    // Version 3 – v0.4.1: neue Tabelle für das Trainingstagebuch. Bestehende Daten bleiben unverändert.
+    this.version(3).stores({ ...storesV1, journal: 'sessionId, start' })
   }
 }
 

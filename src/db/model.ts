@@ -83,6 +83,20 @@ export interface Session {
   focusKind?: FocusKind
 }
 
+// ── Trainingstagebuch ───────────────────────────────────────────────────────
+
+/** Notiz zu einem Training (TB-01 bis TB-07). Bleibt erhalten, auch wenn das Training gelöscht wird. */
+export interface JournalEntry {
+  /** Id des Trainings; höchstens eine Notiz pro Training */
+  sessionId: string
+  /** Start des Trainings, für Datum und Sortierung */
+  start: number
+  /** ohne Titel zeigt die App das Datum */
+  title?: string
+  text: string
+  updatedAt: number
+}
+
 // ── Satz ────────────────────────────────────────────────────────────────────
 
 export interface SetEntry {
