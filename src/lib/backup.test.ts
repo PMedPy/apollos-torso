@@ -22,6 +22,8 @@ describe('Backup (EI-04)', () => {
     const s = await startSession(a)
     await saveSet(a, { sessionId: s.id, exerciseId: 'x', start: 1, end: 2, weightKg: 60, reps: 10, warmup: true, plannedRestSec: 90 })
 
+    await a.journal.put({ sessionId: s.id, start: s.start, title: 'Stark', text: 'Zeile 1\nZeile 2', updatedAt: 5 })
+
     const backup = await createBackup(a)
     const text = JSON.stringify(backup)
 
@@ -33,6 +35,18 @@ describe('Backup (EI-04)', () => {
     expect(await b.sets.toArray()).toEqual(await a.sets.toArray())
     expect(await b.sessions.toArray()).toEqual(await a.sessions.toArray())
     expect(await b.settings.toArray()).toEqual(await a.settings.toArray())
+    expect(await b.journal.toArray()).toEqual(await a.journal.toArray())
+  })
+
+  it('liest Backups von vor v0.4.1 ohne Tagebuch', async () => {
+    const a = fresh()
+    await startSession(a)
+    const old = JSON.parse(JSON.stringify(await createBackup(a)))
+    delete old.tables.journal
+    const b = fresh()
+    await restoreBackup(b, parseBackup(JSON.stringify(old)))
+    expect(await b.sessions.count()).toBe(1)
+    expect(await b.journal.count()).toBe(0)
   })
 
   it('lehnt fremde Dateien ab', () => {

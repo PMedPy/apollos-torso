@@ -4,7 +4,7 @@
 |---|---|
 | **Projekt** | ApollosTorso — übungszentrierte Fitness-Tracking-App |
 | **Repo / URL** | `apollos-torso` |
-| **Version** | 1.8 (Baseline) |
+| **Version** | 1.9 (Baseline) |
 | **Stand** | 29.12.2026 |
 | **Auftraggeber, Orchestrierung, User-Tests** | Paul Medebach |
 | **Implementierung** | Claude |
@@ -134,6 +134,8 @@ Satz {
   aufwärmsatz: boolean,        // Feld vorhanden, Behandlung offen (O-3)
   geplantePause_s?: number     // gewählter Timer danach (null = offene Stoppuhr)
 }
+
+Tagebucheintrag { trainingId, start, titel?, text, geändert }   // höchstens einer pro Training
 
 Template { id, name, übungen: [{ übungId, zielSätze }] }
 
@@ -313,6 +315,18 @@ Am 25.11. gestrichen: Jede Person nutzt ein eigenes Handy, ein gemeinsames Gerä
 | EE-04 | Im englischen Modus: deutsches Original plus eigene englische Übersetzung (bekannte Übersetzungen sind urheberrechtlich geschützt). | P6 |
 | EE-05 | Ein kleines **Easter-Egg-Spiel** (Idee offen). | P6 |
 
+### 6.12 Notiz & Trainingstagebuch (TB)
+
+| ID | Anforderung | Phase |
+|---|---|---|
+| TB-01 | **Schwebende Notiz im Training:** ein kleiner Punkt mit Stift am rechten Rand der Trainingsseite, wo Platz frei ist. Ein Tap lässt daraus eine **frei schwebende Fläche** aufploppen, etwa zwei Drittel des Bildschirms hoch, mit Abstand zu allen Rändern. Der Punkt ist in der Akzentfarbe gefüllt, sobald etwas notiert ist. | v0.4.1 |
+| TB-02 | Eine Notiz **pro Training**. Jede Änderung wird sofort gespeichert und übersteht einen Neustart. | v0.4.1 |
+| TB-03 | **Wischen:** Ein großzügiger oder schneller Wisch **in eine beliebige Richtung** lässt die Fläche in den Punkt zurückschrumpfen. Ein kleiner Wisch **verschiebt** sie nur, sie bleibt dort liegen. Minimieren geht auch mit dem Punkt in der Ecke oder einem Tap neben die Fläche. Ist der Text länger als das Feld, scrollt ein senkrechter Wisch im Text zuerst den Text. | v0.4.1 |
+| TB-04 | Aus jeder Notiz wird ein **Tagebucheintrag**. Ohne geschriebenen Text entsteht kein Eintrag, auch nicht bei einem Titel allein. | v0.4.1 |
+| TB-05 | Die **Startseite** hat oben einen Umschalter **„Training“** (bisherige Startseite) und **„Tagebuch“** (Einträge, neueste zuerst). Standard ist „Training“. | v0.4.1 |
+| TB-06 | **Titel** während des Trainings im Notizfeld und danach im Tagebuch änderbar. Ohne Titel steht das Datum da. Der Titel ist unabhängig vom Namen des Trainings (TR-16), der in der Zeile daneben erscheint. | v0.4.1 |
+| TB-07 | Wird ein Training gelöscht, verworfen oder ohne Sätze beendet, **bleibt die Notiz im Tagebuch**. Einträge werden nur im Tagebuch gelöscht (mit Sicherheitsabfrage). Export und Import enthalten das Tagebuch; ältere Backups bleiben lesbar. | v0.4.1 |
+
 ---
 
 ## 7. Design (DS)
@@ -362,6 +376,7 @@ Die Formeln sind nach [`FORMELN.md`](FORMELN.md) ausgelagert, damit es nur eine 
 | **P2 Bestwerte & Templates** | e1RM, effektive Last, Allzeit- und aktueller Bestwert, nötige Wiederholungen, Deload-Slider, Satzpause pro Übung merken, Templates (aus Training, neu) | Bestwerte und Ziele werden im Training korrekt angezeigt. | v0.2 |
 | **P3 Belvedere** | Statistikseite mit Übungs-, Trainings- und Verlaufsebene, Zeitstatistik, Sätze pro Muskelgruppe, Top-Übungsmetrik, Ermüdungsfaktor mit Platzhaltern, Torso-Icon | Fortschritt ist über alle Ebenen nachvollziehbar. | v0.3 |
 | **P4 Design & Animation** | Bubble-Menüleiste, Bubble-Dropdowns mit Gravitation, körnige Flächen, Darkmode-Feinschliff, Rilke (Onboarding, Splash, Easter Egg), Icons | Die App fühlt sich so an wie in Kapitel 7 beschrieben. | v0.4 |
+| **Zwischenversion** | Schwebende Notiz im Training und Trainingstagebuch (6.12) | Eine Notiz aus dem Training steht danach im Tagebuch. | v0.4.1 |
 | **P5 Intelligenz** | Fokus-Modus, Live-Ziel, Schätzung des Ermüdungsfaktors aus eigenen Daten | Empfehlungen sind plausibel und der Fokus-Modus verschiebt sie spürbar. | v0.5 |
 | **P6 Extras & Veröffentlichung** | Easter-Egg-Spiel, englische Gedichtübersetzung, README, finale `docs/FORMELN.md`, Lizenz, Repo öffentlich | Fremde können die App aus dem README heraus installieren und nutzen. | v1.0 |
 
@@ -475,3 +490,4 @@ Cloudflare baut und deployt automatisch bei jedem Push. Lokal braucht man die Be
 | 1.6 | 06.12.2026 | Feedback nach vier Trainings: Pausenfarbe Orange (PZ-07), scrollbare Satzliste (TR-10), Workout-Kategorie (UE-02a). Phase 2 umgesetzt (TR-06, TR-07, TP-01, TP-02, UE-09, UE-06 mit `FAKTOREN.md`). Empfehlung EM-01–03 aus P5 vorgezogen. App-Icon (DS-08), Update-Hinweis (NF-08). **Schema v2:** Migration setzt die Faktoren f der Katalogübungen auf die belegten Werte. |
 | 1.7 | 06.12.2026 | Belvedere, erste Statistiken (P3): Kennzahlen Woche/Monat (ST-05, O-6 entschieden), Wochen-Matrix (ST-08, neu), Sätze pro Muskelgruppe ohne Workouts (ST-06), Letztes Training im Vergleich (ST-09, neu), Übungsverlauf roh/bereinigt (ST-02), Zeit und Satzpausen (ST-03, ST-04). A.5, A.6 (Platzhalter), A.11, A.12 umgesetzt. Fix: überlappende Texte in der Übungsauswahl. |
 | 1.8 | 29.12.2026 | Aktueller Bestwert über die letzten 5 Ausführungen statt mit Zerfall (ME-05, A.4, TR-06). Push-Benachrichtigung bei Pausenende (PZ-08, EI-09), dafür RB-02, RB-03 und PZ-05 angepasst. Pausenfarbe `#E84A61` (PZ-07). Phase 4 umgesetzt: verschmelzende Menüleiste (DS-04), Bubble-Dropdown (DS-05), körnige Flächen (DS-02), Rilke (EE-01 bis EE-03). Hypertrophiemesser auf die Liste gesetzt (TR-15, O-9). Templates direkt beim „+“ (TR-01, TP-02) und aus den letzten 10 Trainings (TP-03, aus P5 vorgezogen). Trainings benennen (TR-16, TR-17). „+“ in Akzentfarbe (DS-03). |
+| 1.9 | 29.12.2026 | Schwebende Notiz im Training und Trainingstagebuch (6.12, TB-01 bis TB-07) als Zwischenversion v0.4.1. **Schema v3:** neue Tabelle für Tagebucheinträge, bestehende Daten unverändert. |
