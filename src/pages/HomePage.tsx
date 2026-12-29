@@ -1,25 +1,30 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { RenameSheet } from '../components/NameSheets'
 import { useDb } from '../db/DbContext'
 import type { Exercise, Session, SetEntry } from '../db/model'
 import { exerciseName } from '../lib/exercises'
 import { formatClock, formatDate, formatTime } from '../lib/format'
 import { formatSetValues } from '../lib/setText'
 import { saveTemplateFromSession } from '../lib/templates'
+import { useLongPress } from '../lib/longPress'
 import { deleteSession, getActiveSession, timeSplit } from '../lib/training'
 
 interface Props {
   running: boolean
   onOpenTraining: () => void
   toast: (msg: string) => void
+  /** langes Drücken auf das Logo zeigt das Gedicht (EE-03) */
+  onLogoHold: () => void
 }
 
 /** Startseite mit laufendem Training und Verlauf. */
-export function HomePage({ running, onOpenTraining, toast }: Props) {
+export function HomePage({ running, onOpenTraining, toast, onLogoHold }: Props) {
   const { t, i18n } = useTranslation()
   const db = useDb()
   const lang = i18n.language
+  const hold = useLongPress(onLogoHold)
   const active = useLiveQuery(() => getActiveSession(db), [db])
   const runningSince = running && active ? active.start : null
 
@@ -42,7 +47,7 @@ export function HomePage({ running, onOpenTraining, toast }: Props) {
   return (
     <section className="page">
       <header className="page-header">
-        <h1 className="wordmark">{t('app.name')}</h1>
+        <h1 className="wordmark is-holdable" {...hold}>{t('app.name')}</h1>
         <p className="motto">{t('app.motto')}</p>
       </header>
 
@@ -88,6 +93,7 @@ function SessionCard({
   const { t } = useTranslation()
   const db = useDb()
   const [open, setOpen] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const duration = ((session.end ?? session.start) - session.start) / 1000
   const split = timeSplit(sets)
 
@@ -103,10 +109,11 @@ function SessionCard({
     <div className="card session-card">
       <button type="button" className="session-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span>
-          <strong>{formatDate(session.start, lang)}</strong>
+          <strong>{session.name ?? formatDate(session.start, lang)}</strong>
           <span className="muted small">
             {' '}
-            · {formatTime(session.start, lang)} · {formatClock(duration)}
+            · {session.name && `${formatDate(session.start, lang)} · `}
+            {formatTime(session.start, lang)} · {formatClock(duration)}
           </span>
         </span>
         <span className="muted small">
@@ -135,12 +142,15 @@ function SessionCard({
               </div>
             </div>
           ))}
-          <div className="row-between">
+          <div className="session-actions">
+            <button type="button" className="link-btn" onClick={() => setRenaming(true)}>
+              {t('naming.rename')}
+            </button>
             <button
               type="button"
               className="link-btn"
               onClick={async () => {
-                const name = window.prompt(t('templates.namePrompt'), formatDate(session.start, lang))
+                const name = window.prompt(t('templates.namePrompt'), session.name ?? formatDate(session.start, lang))
                 if (!name?.trim()) return
                 await saveTemplateFromSession(db, session.id, name)
                 toast(t('templates.saved', { name: name.trim() }))
@@ -158,6 +168,7 @@ function SessionCard({
           </div>
         </div>
       )}
+      {renaming && <RenameSheet sessionId={session.id} initial={session.name ?? ''} onClose={() => setRenaming(false)} />}
     </div>
   )
 }

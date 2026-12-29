@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExercisePicker } from '../components/ExercisePicker'
-import { RestChips } from '../components/RestChips'
+import { RestBubbles } from '../components/RestBubbles'
 import { RestRing } from '../components/RestRing'
 import { Sheet } from '../components/Sheet'
 import { Stepper } from '../components/Stepper'
@@ -35,8 +35,8 @@ interface Props {
   live: LiveState
   patch: (p: Partial<LiveState>) => void
   onMinimize: () => void
-  /** Training ist vorbei; optional mit Hinweis für den Nutzer */
-  onFinished: (message: string | null) => void
+  /** Training ist vorbei; optional mit Hinweis für den Nutzer. saved = gespeichert, mit Namensvorschlag */
+  onFinished: (message: string | null, saved?: { suggestion: string }) => void
   toast: (msg: string) => void
 }
 
@@ -77,14 +77,13 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   const focusToday = todayOf(focus?.id)
   const defaults = focus ? defaultsForNextSet(focus, previous, focusToday) : null
 
-  // Zerfall nur minutengenau neu rechnen, nicht jede halbe Sekunde
-  const minute = Math.floor(now / 60000)
+  // Bestwert der letzten 5 Ausführungen, ohne Aufwärmsätze (A.4)
   const bests = useMemo(
     () =>
       focus
-        ? computeBests(focus, allSets.filter((s) => s.exerciseId === focus.id), bodyWeights, minute * 60000, settings.decayTauDays)
+        ? computeBests(focus, allSets.filter((s) => s.exerciseId === focus.id), bodyWeights, live.sessionId)
         : null,
-    [focus, allSets, bodyWeights, settings.decayTauDays, minute],
+    [focus, allSets, bodyWeights, live.sessionId],
   )
 
   // ── Empfehlung der nächsten Übung (EM-01, A.13) bzw. nächste Template-Übung (TR-03) ──
@@ -138,7 +137,6 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
     live.pendingEnd === null &&
     live.restStartedAt !== null &&
     (live.transition || todayOf(current?.id).length > 0)
-  useRestAlarm(live.restStartedAt, live.restTargetSec, restElapsed, live.setStartedAt === null)
 
   const setRestTarget = (sec: number | null) => {
     patch({ restTargetSec: sec })
@@ -192,7 +190,8 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
   const finish = async (value: number | undefined) => {
     setRating(false)
     const kept = await finishSession(db, live.sessionId, value)
-    onFinished(kept ? null : t('training.emptyDiscarded'))
+    if (kept) onFinished(null, { suggestion: template?.name ?? '' })
+    else onFinished(t('training.emptyDiscarded'))
   }
   const discardTraining = async () => {
     if (!window.confirm(t('training.discardConfirm'))) return
@@ -250,7 +249,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
           {live.restStartedAt && (
             <>
               <RestRing elapsedSec={restElapsed} targetSec={live.restTargetSec} />
-              <RestChips value={live.restTargetSec} onChange={setRestTarget} />
+              <RestBubbles value={live.restTargetSec} onChange={setRestTarget} />
             </>
           )}
         </div>
@@ -372,7 +371,7 @@ export function TrainingPage({ live, patch, onMinimize, onFinished, toast }: Pro
               {t('training.deload')}
             </button>
           )}
-          <RestChips value={live.restTargetSec} onChange={setRestTarget} />
+          <RestBubbles value={live.restTargetSec} onChange={setRestTarget} />
         </div>
         <button type="button" className="btn-primary btn-big" onClick={startSet}>
           {t('training.start')}
@@ -625,11 +624,16 @@ function EntrySheet({
   const [warmup, setWarmup] = useState(init.warmup)
   const [saving, setSaving] = useState(false)
 
-  // Live-Hinweis auf neuen Bestwert (ab P2)
+  // Live-Hinweis: schlägt den Bestwert der letzten 5 Ausführungen bzw. den Allzeit-Bestwert (TR-06)
   let newBest = false
+  let newAllTime = false
   if (bests && bests.allTime > 0 && !warmup && !deload && mode.kind === 'new') {
     const load = setLoad({ addedWeightKg: weight, start: now }, exercise, bodyWeights)
-    if (kind === 'dynamic') newBest = estimate1RM(load, reps) > bests.allTime + 1e-9
+    if (kind === 'dynamic') {
+      const value = estimate1RM(load, reps)
+      newBest = value > bests.current + 1e-9
+      newAllTime = value > bests.allTime + 1e-9
+    }
     if (kind === 'isometric') newBest = seconds > holdToBeat(bests.holds, load)
   }
 
@@ -662,7 +666,7 @@ function EntrySheet({
           ) : (
             <span />
           )}
-          {newBest && <span className="new-best">🏆 {t('training.newBest')}</span>}
+          {newBest && <span className="new-best">🏆 {t(newAllTime ? 'training.newAllTime' : 'training.newBest')}</span>}
           {kind !== 'workout' ? (
             <button
               type="button"
@@ -697,36 +701,4 @@ function EntrySheet({
       </div>
     </Sheet>
   )
-}
-
-/** Vibration (Android) und kurzer Ton, wenn die Pause abgelaufen ist und die App offen ist (PZ-05). */
-function useRestAlarm(restStartedAt: number | null, target: number | null, elapsed: number, active: boolean) {
-  const fired = useRef<string | null>(null)
-  useEffect(() => {
-    if (!active || !restStartedAt || !target) return
-    const id = `${restStartedAt}-${target}`
-    if (elapsed >= target && elapsed < target + 5 && fired.current !== id) {
-      fired.current = id
-      navigator.vibrate?.([200, 100, 200])
-      beep()
-    }
-  }, [active, restStartedAt, target, elapsed])
-}
-
-function beep() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    const ctx = new Ctx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.15, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.4)
-    osc.onended = () => void ctx.close()
-  } catch {
-    /* kein Ton möglich */
-  }
 }

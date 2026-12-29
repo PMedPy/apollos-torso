@@ -71,6 +71,8 @@ export type FocusKind = 'weighted' | 'bodyweight'
 
 export interface Session {
   id: string
+  /** selbst vergebener Name (TR-16) */
+  name?: string
   start: number
   end?: number
   /** „Wie war das Training?“ 1–10 (TR-08) */
@@ -151,7 +153,7 @@ export interface Settings {
   onboardingDone?: boolean
   /** Deload-Faktor d (Formel A.10) */
   deloadFactor?: number
-  /** Zerfallskonstante τ in Tagen (Formel A.4) */
+  /** nicht mehr benutzt: Zerfall τ, seit v0.4 durch das 5er-Fenster ersetzt (A.4). Bleibt für alte Backups. */
   decayTauDays?: number
   /** Standard-Wechselpause in Sekunden (PZ-04); null = offene Stoppuhr */
   transitionRestSec?: number | null

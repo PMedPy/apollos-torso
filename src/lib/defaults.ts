@@ -9,8 +9,6 @@ export const DEFAULTS = {
   theme: 'system' as ThemePreference,
   /** A.10 – PLATZHALTER */
   deloadFactor: 0.85,
-  /** A.4 – PLATZHALTER, in Tagen */
-  decayTauDays: 60,
   /** PZ-01 – vorgegebene Pausenlängen in Sekunden */
   restPresetsSec: [45, 60, 90, 120] as const,
   /** PZ-04 – Standard-Wechselpause; null = offene Stoppuhr */

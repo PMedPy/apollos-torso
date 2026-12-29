@@ -119,6 +119,14 @@ export async function finishSession(
   })
 }
 
+/** Längster Name für ein Training */
+export const MAX_NAME = 60
+
+/** Benennt ein Training (TR-16). Ein leerer Name entfernt ihn. */
+export async function renameSession(db: ApollosDb, sessionId: string, name: string): Promise<void> {
+  await db.sessions.update(sessionId, { name: name.trim().slice(0, MAX_NAME) || undefined })
+}
+
 /** Löscht ein Training mit allen Sätzen (z.B. ein Testtraining). */
 export async function deleteSession(db: ApollosDb, sessionId: string): Promise<void> {
   await db.transaction('rw', db.sessions, db.sets, async () => {

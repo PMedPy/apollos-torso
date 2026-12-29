@@ -6,9 +6,8 @@
   /* Markenfarben */
   --color-accent-default: #8f473d; /* Standard-Akzent (DS-02) */
   --color-accent-focus: #1400f2;   /* Akzent im Fokus-Modus (FO-02) */
-  --color-accent-rest: #f56c27;    /* Akzent während Pausen (PZ-07) */
-  --on-accent-rest: #2b1206;       /* dunkle Schrift auf Orange (Kontrast ≈ 6:1, Weiß wäre ≈ 3:1) */
-  --color-teal: #14a39a;        /* Blaugrün – nur das „+“ (DS-03) */
+  --color-accent-rest: #e84a61;    /* Akzent während Pausen (PZ-07) */
+  --on-accent-rest: #1f0408;       /* dunkle Schrift auf Himbeerrot (Kontrast ≈ 5,2:1, Weiß wäre ≈ 3,8:1) */
 
   /* Hell (Standard) */
   --bg: #ffffff;
@@ -46,6 +45,11 @@
   /* Bewegung */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration: 220ms;
+  --ease-morph: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --duration-morph: 380ms;
+
+  /* Korn für Flächen (DS-02), einmal gerastert und gekachelt */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .48 0 0 0 0 .45 0 0 0 .9 -.32'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E");
 
   color-scheme: light;
 }
@@ -89,7 +93,7 @@
   --accent: var(--color-accent-focus);
 }
 
-/* Pausen (PZ-07): Akzent wechselt auf Orange, Hintergrund leicht getönt */
+/* Pausen (PZ-07): Akzent wechselt auf Himbeerrot, Hintergrund leicht getönt */
 .training.is-resting {
   --accent: var(--color-accent-rest);
   --on-accent: var(--on-accent-rest);

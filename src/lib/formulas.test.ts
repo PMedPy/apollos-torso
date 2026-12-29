@@ -59,30 +59,7 @@ describe('A.3 effectiveLoad', () => {
   })
 })
 
-import { currentBest, decayed, deloadTarget, holdToBeat } from './formulas'
-
-describe('A.4 Zerfall', () => {
-  const day = 24 * 3600 * 1000
-  it('nach τ Tagen bleibt etwa 37 %', () => {
-    expect(decayed(100, 60 * day, 60)).toBeCloseTo(100 / Math.E)
-  })
-  it('heute zählt voll', () => {
-    expect(decayed(100, 0, 60)).toBe(100)
-  })
-  it('aktueller Bestwert nimmt das Maximum nach Zerfall', () => {
-    const now = 100 * day
-    // alter hoher Wert (vor 90 Tagen) vs. frischer mittlerer Wert (gestern)
-    const v = currentBest(
-      [
-        { value: 120, at: now - 90 * day },
-        { value: 100, at: now - 1 * day },
-      ],
-      now,
-      60,
-    )
-    expect(v).toBeCloseTo(100 * Math.exp(-1 / 60))
-  })
-})
+import { deloadTarget, holdToBeat } from './formulas'
 
 describe('A.9 holdToBeat', () => {
   it('nimmt nur Haltezeiten mit mindestens gleicher Last', () => {

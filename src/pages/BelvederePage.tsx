@@ -5,6 +5,7 @@ import { BarList, LineChart, StackedBars } from '../components/Charts'
 import { Segmented } from '../components/Segmented'
 import { useDb } from '../db/DbContext'
 import { MUSCLE_GROUPS, REGIONS, type Exercise, type Region } from '../db/model'
+import { computeBests } from '../lib/bests'
 import { exerciseName } from '../lib/exercises'
 import { formatClock, formatDate, formatKg } from '../lib/format'
 import { useNow } from '../lib/live'
@@ -115,6 +116,8 @@ export function BelvederePage() {
   const chosen: Exercise | undefined = exMap.get(exerciseId ?? '') ?? mostTrained
   const points = chosen ? progression(chosen, sets, exMap, bodyWeights) : []
   const unit = chosen?.kind === 'isometric' ? 's' : 'kg'
+  // wie auf der Trainingsseite: letzte 5 Ausführungen, nicht ermüdungsbereinigt (A.4)
+  const recentBest = chosen && !adjusted ? computeBests(chosen, sets.filter((s) => s.exerciseId === chosen.id), bodyWeights).current : 0
   const fmtValue = (v: number) => (unit === 's' ? `${Math.round(v)} s` : `${formatKg(Math.round(v * 10) / 10, lang)} kg`)
 
   // ── Zeit (ST-03, ST-04) ───────────────────────────────────
@@ -232,7 +235,10 @@ export function BelvederePage() {
       <div className="card stack">
         <div className="row-between">
           <h2>{t('belvedere.lastTitle')}</h2>
-          <span className="muted small">{formatDate(lastSession.start, lang)}</span>
+          <span className="muted small">
+            {lastSession.name && `${lastSession.name} · `}
+            {formatDate(lastSession.start, lang)}
+          </span>
         </div>
         <AdjustToggle adjusted={adjusted} onChange={setAdjusted} />
         {changes.length === 0 && <p className="muted small">{t('belvedere.lastEmpty')}</p>}
@@ -270,6 +276,7 @@ export function BelvederePage() {
           />
           <p className="small muted">
             {chosen.kind === 'isometric' ? t('belvedere.progressHintIso') : t('belvedere.progressHint')}
+            {recentBest > 0 && ` · ${t('belvedere.recentBest')}: ${fmtValue(recentBest)}`}
             {points.length > 0 && ` · ${t('belvedere.allTime')}: ${fmtValue(Math.max(...points.map((p) => (adjusted ? p.bestAdjusted : p.best))))}`}
           </p>
         </div>

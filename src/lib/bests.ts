@@ -3,7 +3,7 @@
  */
 import type { BodyWeightEntry, Exercise, SetEntry } from '../db/model'
 import { dayKey } from './ids'
-import { currentBest, effectiveLoad, estimate1RM } from './formulas'
+import { effectiveLoad, estimate1RM } from './formulas'
 
 /** Körpergewicht an einem Tag: letzter Eintrag bis einschließlich dieses Tages (KG-03). */
 export function bodyWeightOnDay(entries: BodyWeightEntry[], day: string): number {
@@ -21,38 +21,61 @@ export function setLoad(set: Pick<SetEntry, 'addedWeightKg' | 'start'>, ex: Exer
   return effectiveLoad(ex.bodyweight ? ex.bodyweightFactor : 0, bw, set.addedWeightKg)
 }
 
-export interface Bests {
-  /** Allzeit-Bestwert (e1RM in kg bzw. Sekunden bei isometrisch) */
-  allTime: number
-  /** aktueller Bestwert mit Zerfall (A.4) */
-  current: number
-  /** für isometrische Übungen: Historie für A.9 */
-  holds: { load: number; seconds: number }[]
-}
+/** So viele letzte Ausführungen einer Übung bestimmen den Bestwert (A.4). */
+export const BEST_WINDOW = 5
 
-/** Zählt für Bestwerte: keine Aufwärmsätze, keine Deload-Sätze, keine Workouts. */
+/** Zählt für Bestwerte: keine Aufwärmsätze und keine Deload-Sätze. */
 export function countsForBest(s: SetEntry): boolean {
   return !s.warmup && !s.deload
 }
 
-export function computeBests(
-  ex: Exercise,
-  sets: SetEntry[],
-  entries: BodyWeightEntry[],
-  now: number,
-  tauDays: number,
-): Bests {
-  const valid = sets.filter(countsForBest)
-  if (ex.kind === 'workout') return { allTime: 0, current: 0, holds: [] }
-  if (ex.kind === 'isometric') {
-    const holds = valid.map((s) => ({ load: setLoad(s, ex, entries), seconds: s.seconds ?? 0 }))
-    const values = valid.map((s) => ({ value: s.seconds ?? 0, at: s.start }))
-    return { allTime: Math.max(0, ...values.map((v) => v.value)), current: currentBest(values, now, tauDays), holds }
+/**
+ * A.4 – Sätze der letzten n Ausführungen einer Übung.
+ *
+ * Eine Ausführung ist ein zusammenhängender Block von Sätzen dieser Übung
+ * (gleiches Training, gleiche Übungsposition). Kommt die Übung in einem Training
+ * zweimal vor, sind das zwei Ausführungen. Blöcke, die nur aus Aufwärm- oder
+ * Deload-Sätzen bestehen, belegen keinen Platz im Fenster.
+ *
+ * Die laufende Ausführung (letzter Block im offenen Training) zählt zusätzlich
+ * zu den n abgeschlossenen. Sonst würde schon ihr erster Satz die älteste
+ * Ausführung verdrängen und das Ziel könnte mitten im Training sinken.
+ *
+ * @param sets Sätze EINER Übung
+ */
+export function recentSets(sets: SetEntry[], openSessionId?: string, n = BEST_WINDOW): SetEntry[] {
+  const blocks = new Map<string, SetEntry[]>()
+  for (const s of sets) {
+    if (!countsForBest(s)) continue
+    const key = `${s.sessionId}/${s.exercisePosition}`
+    const block = blocks.get(key)
+    if (block) block.push(s)
+    else blocks.set(key, [s])
   }
-  const values = valid.map((s) => ({ value: estimate1RM(setLoad(s, ex, entries), s.reps ?? 0), at: s.start }))
+  const startOf = (b: SetEntry[]) => Math.min(...b.map((s) => s.start))
+  const sorted = [...blocks.values()].sort((a, b) => startOf(b) - startOf(a))
+  const running = openSessionId !== undefined && sorted[0]?.[0].sessionId === openSessionId
+  return sorted.slice(0, running ? n + 1 : n).flat()
+}
+
+export interface Bests {
+  /** Allzeit-Bestwert (e1RM in kg bzw. Sekunden bei isometrisch) */
+  allTime: number
+  /** aktueller Bestwert: Maximum der letzten 5 Ausführungen (A.4) */
+  current: number
+  /** für isometrische Übungen: Haltezeiten der letzten 5 Ausführungen für A.9 */
+  holds: { load: number; seconds: number }[]
+}
+
+export function computeBests(ex: Exercise, sets: SetEntry[], entries: BodyWeightEntry[], openSessionId?: string): Bests {
+  if (ex.kind === 'workout') return { allTime: 0, current: 0, holds: [] }
+  const value = (s: SetEntry) =>
+    ex.kind === 'isometric' ? (s.seconds ?? 0) : estimate1RM(setLoad(s, ex, entries), s.reps ?? 0)
+  const best = (list: SetEntry[]) => list.reduce((m, s) => Math.max(m, value(s)), 0)
+  const recent = recentSets(sets, openSessionId)
   return {
-    allTime: values.reduce((m, v) => Math.max(m, v.value), 0),
-    current: currentBest(values, now, tauDays),
-    holds: [],
+    allTime: best(sets.filter(countsForBest)),
+    current: best(recent),
+    holds: ex.kind === 'isometric' ? recent.map((s) => ({ load: setLoad(s, ex, entries), seconds: s.seconds ?? 0 })) : [],
   }
 }
