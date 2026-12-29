@@ -53,6 +53,8 @@ Cloudflare Workers (Static Assets) baut und deployt automatisch bei jedem Push:
 - Branch `main` → Produktion
 - jeder andere Branch → eigene Test-URL, als Kommentar im Pull Request
 
+Der Worker in `worker/` stellt nur den Wecker für die Pausen-Benachrichtigung (PZ-08). Seine Schlüssel erzeugt er beim ersten Aufruf selbst, es ist nichts einzurichten. Lokal testen: `npm run build`, dann `npx wrangler dev`.
+
 Cloudflare-Einstellungen: Build-Befehl `npm run build`, Deploy-Befehl `npx wrangler deploy`. Die restliche Konfiguration steht in [`wrangler.jsonc`](wrangler.jsonc). Test-Builds zeigen oben ein „TEST“-Banner mit dem Branch-Namen.
 
 ## Projektstruktur
@@ -65,6 +67,7 @@ src/
   components/  Wiederverwendbare Bausteine
   pages/       Seiten (Start, Belvedere, Einstellungen)
   styles/      Design-Tokens
+worker/        Pausen-Wecker (Cloudflare Worker, Web Push)
 docs/          Lastenheft und Formeln
 ```
 

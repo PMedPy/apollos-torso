@@ -2,8 +2,7 @@
  * Formeln aus docs/FORMELN.md (Lastenheft, Anhang A).
  *
  * Jede Funktion trägt die Nummer ihrer Formel. Jede Formel hat Tests in
- * formulas.test.ts (NF-06). Die übrigen Formeln kommen in den Phasen dazu,
- * in denen sie gebraucht werden.
+ * formulas.test.ts (NF-06). A.4 steht in bests.ts, die Statistik-Formeln in stats.ts.
  */
 
 /**
@@ -44,24 +43,6 @@ export function effectiveLoad(
   addedWeightKg: number,
 ): number {
   return bodyweightFactor * bodyWeightKg + addedWeightKg
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/**
- * A.4 – Zeitlicher Zerfall eines Bestwerts: Wert · e^(−Δt/τ)
- *
- * @param ageMs Alter des Werts in Millisekunden
- * @param tauDays Zerfallskonstante τ in Tagen
- */
-export function decayed(value: number, ageMs: number, tauDays: number): number {
-  if (tauDays <= 0) return value
-  return value * Math.exp(-Math.max(0, ageMs) / (tauDays * DAY_MS))
-}
-
-/** A.4 – Aktueller Bestwert: Maximum der zerfallenen Werte. */
-export function currentBest(values: { value: number; at: number }[], now: number, tauDays: number): number {
-  return values.reduce((best, v) => Math.max(best, decayed(v.value, now - v.at, tauDays)), 0)
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Poem } from '../components/Poem'
 import { Segmented } from '../components/Segmented'
 import { useDb } from '../db/DbContext'
 import type { Language } from '../db/model'
@@ -17,6 +18,7 @@ export function OnboardingPage() {
   const { t } = useTranslation()
   const db = useDb()
   const settings = useSettings()
+  const [poemRead, setPoemRead] = useState(false)
   const [weight, setWeight] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -26,6 +28,9 @@ export function OnboardingPage() {
     await db.bodyWeights.put({ date: dayKey(), kg })
     await updateSettings(db, { onboardingDone: true, language: settings.language })
   }
+
+  // Erster Start: das ganze Gedicht (EE-01)
+  if (!poemRead) return <Poem slow onClose={() => setPoemRead(true)} />
 
   return (
     <section className="page onboarding">

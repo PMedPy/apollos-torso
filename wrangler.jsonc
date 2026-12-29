@@ -1,19 +1,25 @@
-// Cloudflare Workers mit Static Assets – reine statische Auslieferung, kein Worker-Code.
+// Cloudflare Workers mit Static Assets. Der Worker-Code (worker/) stellt nur den Pausen-Wecker (PZ-08).
 // Doku: https://developers.cloudflare.com/workers/static-assets/
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "apollos-torso",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   // Produktion unter apollos-torso.<subdomain>.workers.dev
   "workers_dev": true,
   // Eigene Test-URL pro Branch (Lastenheft 11.1)
   "preview_urls": true,
   // Pflicht für `npx wrangler preview` (Deploy-Befehl für Nicht-Produktions-Branches).
-  // Leer, weil die App keine Bindings oder Umgebungsvariablen hat.
+  // Leer: Die Durable Objects laufen über ctx.exports, jede Preview bekommt automatisch eigene.
   // Doku: https://developers.cloudflare.com/workers/previews/configuration/
   "previews": {},
+  // Wecker pro Gerät und Schlüsselpaar für Web Push. SQLite-Variante, weil nur sie kostenlos ist.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RestTimer", "VapidStore"] }],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    // Nur /api/ geht zuerst an den Worker, alles andere sind Dateien der App.
+    "run_worker_first": ["/api/*"],
     // Unbekannte Pfade liefern index.html aus (Single-Page-App).
     "not_found_handling": "single-page-application"
   }

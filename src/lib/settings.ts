@@ -10,7 +10,6 @@ export interface ResolvedSettings {
   language: Language
   theme: ThemePreference
   deloadFactor: number
-  decayTauDays: number
   transitionRestSec: number | null
   weightStepKg: number
   onboardingDone: boolean
@@ -22,7 +21,6 @@ export function resolveSettings(stored: Settings | undefined, loaded = true): Re
     language: stored?.language ?? deviceLanguage(),
     theme: stored?.theme ?? DEFAULTS.theme,
     deloadFactor: stored?.deloadFactor ?? DEFAULTS.deloadFactor,
-    decayTauDays: stored?.decayTauDays ?? DEFAULTS.decayTauDays,
     transitionRestSec:
       stored?.transitionRestSec === undefined ? DEFAULTS.transitionRestSec : stored.transitionRestSec,
     weightStepKg: stored?.weightStepKg ?? DEFAULTS.weightStepKg,

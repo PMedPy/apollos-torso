@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExerciseManager } from '../components/ExerciseManager'
+import { PushCard } from '../components/PushCard'
 import { Segmented } from '../components/Segmented'
 import { TemplateEditor } from '../components/TemplateEditor'
 import { useDb } from '../db/DbContext'
@@ -120,6 +121,8 @@ export function SettingsPage({ trainingRunning, toast }: Props) {
           {t('exercises.manage')}
         </button>
       </div>
+
+      <PushCard toast={toast} />
 
       <div className="card stack">
         <h2>{t('settings.weightStep')}</h2>

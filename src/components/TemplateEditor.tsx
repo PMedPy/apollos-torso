@@ -11,16 +11,18 @@ import { Sheet } from './Sheet'
 interface Props {
   /** bestehendes Template oder null für ein neues */
   template: Template | null
+  /** Vorschlag für ein neues Template (TP-03) */
+  draft?: TemplateItem[]
   onClose: () => void
 }
 
 /** Template erstellen und bearbeiten (TP-02). */
-export function TemplateEditor({ template, onClose }: Props) {
+export function TemplateEditor({ template, draft, onClose }: Props) {
   const { t, i18n } = useTranslation()
   const db = useDb()
   const exercises = useLiveQuery(() => db.exercises.toArray(), [db]) ?? []
   const [name, setName] = useState(template?.name ?? '')
-  const [items, setItems] = useState<TemplateItem[]>(template?.items ?? [])
+  const [items, setItems] = useState<TemplateItem[]>(template?.items ?? draft ?? [])
   const [picker, setPicker] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,6 +36,12 @@ export function TemplateEditor({ template, onClose }: Props) {
     })
   const setTarget = (i: number, n: number) =>
     setItems((list) => list.map((it, k) => (k === i ? { ...it, targetSets: Math.max(1, Math.min(20, n)) } : it)))
+
+  const remove = async () => {
+    if (!template || !window.confirm(t('templates.deleteConfirm', { name: template.name }))) return
+    await db.templates.delete(template.id)
+    onClose()
+  }
 
   const save = async () => {
     if (!name.trim()) return setError(t('templates.needName'))
@@ -104,6 +112,11 @@ export function TemplateEditor({ template, onClose }: Props) {
         <button type="button" className="btn-primary" onClick={() => void save()}>
           {t('common.save')}
         </button>
+        {template && (
+          <button type="button" className="link-btn danger center" onClick={() => void remove()}>
+            {t('templates.delete')}
+          </button>
+        )}
       </div>
       <ExercisePicker
         open={picker}

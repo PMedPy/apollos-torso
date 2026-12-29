@@ -9,6 +9,7 @@ import {
   finishSession,
   nextSetMeta,
   previousSessionSets,
+  renameSession,
   saveSet,
   sessionSets,
   startSession,
@@ -131,5 +132,22 @@ describe('Datenbank-Ablauf', () => {
     await deleteSet(db, a1)
     const rest = await sessionSets(db, s.id)
     expect(rest.map((r) => r.setNumber)).toEqual([1])
+  })
+})
+
+describe('Training benennen (TR-16)', () => {
+  it('speichert den Namen, kürzt ihn, und leer entfernt ihn; Sätze bleiben', async () => {
+    const db = new ApollosDb(`n-${Math.random()}`)
+    const session = await startSession(db)
+    await saveSet(db, { sessionId: session.id, exerciseId: 'a', start: 1, end: 2, weightKg: 50, reps: 8, warmup: false, plannedRestSec: null })
+    await finishSession(db, session.id, 8)
+    await renameSession(db, session.id, '  Push-Tag ')
+    expect(await db.sessions.get(session.id)).toMatchObject({ name: 'Push-Tag', rating: 8 })
+    await renameSession(db, session.id, 'x'.repeat(200))
+    expect((await db.sessions.get(session.id))?.name).toHaveLength(60)
+    await renameSession(db, session.id, '   ')
+    expect((await db.sessions.get(session.id))?.name).toBeUndefined()
+    expect(await sessionSets(db, session.id)).toHaveLength(1)
+    await db.delete()
   })
 })

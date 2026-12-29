@@ -9,7 +9,7 @@ Alle Formeln der App mit Lesehilfe. Die Nummern (A.1, A.2, …) werden in Lasten
 | A.1 Geschätztes 1RM | `estimate1RM` in `src/lib/formulas.ts` | umgesetzt (P0) |
 | A.2 Nötige Wiederholungen | `repsToBeat` in `src/lib/formulas.ts` | umgesetzt (P0) |
 | A.3 Effektive Last | `effectiveLoad` in `src/lib/formulas.ts`, Faktoren in [FAKTOREN.md](FAKTOREN.md) | umgesetzt (P0) |
-| A.4 Aktueller Bestwert | `decayed`, `currentBest` in `src/lib/formulas.ts` | umgesetzt (P2) |
+| A.4 Aktueller Bestwert | `recentSets`, `computeBests` in `src/lib/bests.ts` | umgesetzt (P2), geändert in v0.4 |
 | A.5 Volumen | `setVolume`, `periodStats` in `src/lib/stats.ts` | umgesetzt (P3) |
 | A.6 Ermüdungsfaktor | `fatigueFactor` in `src/lib/stats.ts` (a = 0,002, b = 0,01, F_max = 1,15: Platzhalter bis A.7) | umgesetzt (P3) |
 | A.7 Schätzung a, b | – | P5 |
@@ -18,7 +18,7 @@ Alle Formeln der App mit Lesehilfe. Die Nummern (A.1, A.2, …) werden in Lasten
 | A.10 Deload | `deloadTarget` in `src/lib/formulas.ts` | umgesetzt (P2) |
 | A.11 Top-Übungsmetrik | `changesForSession` in `src/lib/stats.ts` | umgesetzt (P3) |
 | A.12 Sätze pro Muskelgruppe | `muscleSets`, `regionSets` in `src/lib/stats.ts` (ohne Aufwärmsätze und Workouts) | umgesetzt (P3) |
-| A.13 Markov-Empfehlung | `recommend` in `src/lib/recommend.ts` | umgesetzt (vorgezogen) |
+| A.13 Markov-Empfehlung | `recommend` in `src/lib/recommend.ts`, `generateItems` in `src/lib/templates.ts` | umgesetzt (vorgezogen) |
 | A.14 Fokus-Bonus | – | P5 |
 
 Parameter, die als **Platzhalter** markiert sind, werden später anhand eigener Daten oder Literatur festgelegt. Ihre aktuellen Werte stehen in `src/lib/defaults.ts`.
@@ -53,15 +53,21 @@ L_{\text{eff}} = f \cdot m_{\text{KG}} + m_{\text{Zusatz}}
 
 *So liest du das:* Anteil f des Körpergewichts, den man bei der Übung tatsächlich bewegt, plus Zusatzgewicht. Bei Gewichtsübungen ist f = 0, die Last ist dann nur das Gewicht. m_KG ist das Körpergewicht am Tag des Trainings (KG-03).
 
-### A.4 Aktueller Bestwert mit zeitlichem Zerfall
+### A.4 Aktueller Bestwert der letzten 5 Ausführungen
 
-$$\text{Best}_{\text{aktuell}} = \max_i \; \widehat{1RM}_i \cdot e^{-\Delta t_i / \tau}$$
+$$\text{Best}_{\text{aktuell}} = \max_{i \in A_1 \cup \dots \cup A_5} \widehat{1RM}_i$$
 
 ```latex
-\text{Best}_{\text{aktuell}} = \max_i \; \widehat{1RM}_i \cdot e^{-\Delta t_i / \tau}
+\text{Best}_{\text{aktuell}} = \max_{i \in A_1 \cup \dots \cup A_5} \widehat{1RM}_i
 ```
 
-*So liest du das:* Für jeden früheren Satz i wird das 1RM umso stärker abgewertet, je länger er her ist (Δt). τ ist die „Vergessensgeschwindigkeit“: Nach der Zeit τ zählt ein Wert noch etwa 37 %. Das Maximum davon ist der aktuelle Bestwert. Aufwärm- und Deload-Sätze zählen nicht. **τ: Platzhalter (60 Tage)**, einstellbar.
+*So liest du das:* A₁ bis A₅ sind die letzten fünf Ausführungen der Übung. Eine Ausführung ist ein zusammenhängender Block von Sätzen; kommt die Übung in einem Training zweimal vor, sind das zwei. Der beste Satz daraus ist der aktuelle Bestwert.
+
+- Aufwärm- und Deload-Sätze zählen nicht. Eine Ausführung nur aus solchen Sätzen belegt keinen der fünf Plätze.
+- Weil das Maximum zählt, nicht der Durchschnitt, drückt eine schwache Woche den Wert nicht. Er sinkt erst, wenn die starke Ausführung nicht mehr unter den letzten fünf ist.
+- Die gerade laufende Ausführung zählt zusätzlich, damit das Ziel nicht mitten im Training sinkt.
+
+Bis v0.3 galt stattdessen ein zeitlicher Zerfall (e^(−Δt/τ), τ = 60 Tage).
 
 ### A.5 Volumen
 

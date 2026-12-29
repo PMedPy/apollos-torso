@@ -1,13 +1,17 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BottomNav, type Page } from './components/BottomNav'
 import { EnvBanner } from './components/EnvBanner'
-import { Sheet } from './components/Sheet'
+import { AskNameSheet } from './components/NameSheets'
+import { Poem } from './components/Poem'
+import { Splash } from './components/Splash'
+import { StartSheet } from './components/StartSheet'
 import { ApollosDb, DB_NAME } from './db/db'
 import { DbContext, useDb } from './db/DbContext'
 import { APP_COMMIT, APP_VERSION } from './lib/env'
 import { freshLive, useLive } from './lib/live'
+import { useRestAlarm } from './lib/restAlarm'
+import { setPushText } from './lib/push'
 import { useSettings } from './lib/settings'
 import { getActiveSession, startSession } from './lib/training'
 import { BelvederePage } from './pages/BelvederePage'
@@ -48,16 +52,23 @@ function App() {
   const db = useDb()
   const settings = useSettings()
   const { live, setLive, patch } = useLive()
+  useRestAlarm(live)
   const [route, setRoute] = useState<Route>(() => (live ? 'training' : 'home'))
   const [toast, setToast] = useState<string | null>(() => updateNotice(t('app.updated', { version: APP_VERSION })))
   const [startChoice, setStartChoice] = useState(false)
-  const templates = useLiveQuery(() => db.templates.orderBy('name').toArray(), [db]) ?? []
-
+  // Mitten im Training keinen Splash: dort zählt jede Sekunde (EE-02)
+  const [splash, setSplash] = useState(() => live === null)
+  const [poem, setPoem] = useState(false)
+  /** gerade beendetes Training, für „Training benennen?“ (TR-17) */
+  const [naming, setNaming] = useState<{ id: string; suggestion: string } | null>(null)
 
   // Sprache und Darstellung aus den Einstellungen des Profils
   useEffect(() => {
     if (i18n.language !== settings.language) void i18n.changeLanguage(settings.language)
     document.documentElement.lang = settings.language
+    // Text der Pausen-Benachrichtigung liegt nur auf dem Gerät (PZ-08)
+    const fixed = i18n.getFixedT(settings.language)
+    void setPushText({ title: fixed('push.title'), body: fixed('push.body') })
   }, [settings.language, i18n])
   useEffect(() => {
     const root = document.documentElement
@@ -88,11 +99,7 @@ function App() {
     setRoute('training')
   }
 
-  const openTraining = async () => {
-    if (live) return setRoute('training')
-    if (templates.length > 0) return setStartChoice(true)
-    await startTraining()
-  }
+  const openTraining = () => (live ? setRoute('training') : setStartChoice(true))
 
   if (!settings.loaded) return null
 
@@ -110,13 +117,16 @@ function App() {
   return (
     <div className="app">
       <EnvBanner />
+      {splash && <Splash onDone={() => setSplash(false)} />}
+      {poem && <Poem onClose={() => setPoem(false)} />}
       {route === 'training' && live ? (
         <TrainingPage
           live={live}
           patch={patch}
           toast={setToast}
           onMinimize={() => setRoute('home')}
-          onFinished={(message) => {
+          onFinished={(message, saved) => {
+            if (saved) setNaming({ id: live.sessionId, suggestion: saved.suggestion })
             setLive(null)
             setRoute('home')
             if (message) setToast(message)
@@ -126,7 +136,7 @@ function App() {
         <>
           <main className="app-main">
             {route === 'home' && (
-              <HomePage running={live !== null} onOpenTraining={() => void openTraining()} toast={setToast} />
+              <HomePage running={live !== null} onOpenTraining={openTraining} toast={setToast} onLogoHold={() => setPoem(true)} />
             )}
             {route === 'belvedere' && <BelvederePage />}
             {route === 'settings' && (
@@ -137,23 +147,12 @@ function App() {
             page={route === 'training' ? 'home' : route}
             running={live !== null}
             onNavigate={setRoute}
-            onNewTraining={() => void openTraining()}
+            onNewTraining={openTraining}
           />
         </>
       )}
-      <Sheet open={startChoice} onClose={() => setStartChoice(false)} label={t('templates.startTitle')}>
-        <div className="stack">
-          <h2>{t('templates.startTitle')}</h2>
-          <button type="button" className="btn-primary btn-big" onClick={() => void startTraining()}>
-            {t('templates.free')}
-          </button>
-          {templates.map((tpl) => (
-            <button key={tpl.id} type="button" className="btn-secondary btn-big" onClick={() => void startTraining(tpl.id)}>
-              {tpl.name}
-            </button>
-          ))}
-        </div>
-      </Sheet>
+      <StartSheet open={startChoice} onClose={() => setStartChoice(false)} onStart={(id) => void startTraining(id)} />
+      {naming && <AskNameSheet sessionId={naming.id} initial={naming.suggestion} onClose={() => setNaming(null)} />}
       {toast && (
         <div className="toast" role="status">
           {toast}

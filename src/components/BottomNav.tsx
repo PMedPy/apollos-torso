@@ -12,8 +12,8 @@ interface Props {
 }
 
 /**
- * Untere Menüleiste aus Kreisen (DS-04).
- * Phase 1: statisch. Das Verschmelzen benachbarter Kreise kommt in Phase 4.
+ * Untere Menüleiste aus Kreisen (DS-04). Benachbarte, nicht ausgewählte Kreise
+ * verschmelzen zu einer Pille. Reine Formanimation über Radius und Abstand.
  */
 export function BottomNav({ page, running, onNavigate, onNewTraining }: Props) {
   const { t } = useTranslation()
@@ -22,14 +22,20 @@ export function BottomNav({ page, running, onNavigate, onNewTraining }: Props) {
     { id: 'belvedere', label: t('nav.belvedere'), icon: <BelvedereIcon /> },
     { id: 'settings', label: t('nav.settings'), icon: <SettingsIcon /> },
   ]
+  const selected = items.findIndex((i) => i.id === page)
+  // das „+“ (letzter Platz) ist nie ausgewählt und verschmilzt mit
+  const shape = (i: number) =>
+    `nav-cell${i === selected ? ' is-active' : ''}${i > 0 && i !== selected && i - 1 !== selected ? ' join-left' : ''}${
+      i < items.length && i !== selected && i + 1 !== selected ? ' join-right' : ''
+    }`
 
   return (
     <nav className="bottom-nav" aria-label="Navigation">
-      {items.map((item) => (
+      {items.map((item, i) => (
         <button
           key={item.id}
           type="button"
-          className={`nav-bubble${page === item.id ? ' is-active' : ''}`}
+          className={shape(i)}
           aria-label={item.label}
           aria-current={page === item.id ? 'page' : undefined}
           onClick={() => onNavigate(item.id)}
@@ -39,11 +45,13 @@ export function BottomNav({ page, running, onNavigate, onNewTraining }: Props) {
       ))}
       <button
         type="button"
-        className={`nav-bubble nav-plus${running ? ' is-running' : ''}`}
+        className={shape(items.length)}
         aria-label={running ? t('nav.openTraining') : t('nav.newTraining')}
         onClick={onNewTraining}
       >
-        <PlusIcon />
+        <span className={`nav-plus${running ? ' is-running' : ''}`}>
+          <PlusIcon />
+        </span>
       </button>
     </nav>
   )

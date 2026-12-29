@@ -4,6 +4,23 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Ve
 
 ## [Unveröffentlicht]
 
+### Version 0.4 – Bestwert neu, Push, Design & Animation
+
+- Aktueller Bestwert = bester Satz der letzten 5 Ausführungen einer Übung, ohne Aufwärm- und Deload-Sätze, ohne zeitlichen Zerfall (ME-05, A.4)
+- Eingabeblatt unterscheidet „Neuer Bestwert“ und „Neuer Allzeit-Bestwert“ (TR-06); Belvedere zeigt beide Werte
+- Push-Benachrichtigung bei Pausenende, auch bei gesperrtem Handy; freiwillig, mit Test-Button (PZ-08, EI-09). Dafür gibt es erstmals einen kleinen Worker (`worker/`)
+- Ton und Vibration zum Pausenende jetzt auf jeder Seite der App
+- Pausenfarbe `#E84A61` (PZ-07)
+- Menüleiste: nicht ausgewählte Kreise verschmelzen zur Pille (DS-04)
+- Pausen-Auswahl als ziehbare Bubbles (PZ-01, DS-05)
+- Körnige Flächen, sanfte Übergänge; „Bewegung reduzieren“ wird beachtet (DS-01, DS-02)
+- Rilke: Gedicht beim ersten Start, Splash bei jedem Start, langes Drücken auf den Schriftzug (EE-01–03)
+- Templates direkt beim „+“: auswählen, neu anlegen, bearbeiten, löschen (TR-01, TP-02)
+- Template aus den letzten 10 Trainings erzeugen (TP-03)
+- Trainings im Verlauf umbenennen; „Training benennen?“ am Ende eines Trainings (TR-16, TR-17)
+- „+“ in der Akzentfarbe (DS-03)
+- Keine Schemaänderung
+
 ### Version 0.3 – Belvedere, erste Statistiken
 
 - Kennzahlen für diese Woche und diesen Monat: Trainings, Sätze, Volumen, Trainingszeit (ST-05)

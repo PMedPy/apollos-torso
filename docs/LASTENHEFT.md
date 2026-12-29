@@ -4,8 +4,8 @@
 |---|---|
 | **Projekt** | ApollosTorso — übungszentrierte Fitness-Tracking-App |
 | **Repo / URL** | `apollos-torso` |
-| **Version** | 1.7 (Baseline) |
-| **Stand** | 06.12.2026 |
+| **Version** | 1.8 (Baseline) |
+| **Stand** | 29.12.2026 |
 | **Auftraggeber, Orchestrierung, User-Tests** | Paul Medebach |
 | **Implementierung** | Claude |
 | **Git (alle Befehle: Branch, Commit, Push, PR, Merge, Tags)** | Paul |
@@ -40,8 +40,8 @@ Jede Person nutzt die App für sich allein auf dem eigenen Handy. Erste Nutzer: 
 | ID | Anforderung |
 |---|---|
 | RB-01 | Die App ist eine **PWA** (Progressive Web App), installierbar auf Android (Chrome) und iOS (Safari, über „Teilen → Zum Home-Bildschirm“). |
-| RB-02 | **Local-first:** Alle Daten liegen ausschließlich auf dem Gerät (IndexedDB). Kein Server, keine Accounts, kein Sync, kein Tracking, keine Analytics. |
-| RB-03 | Die App funktioniert vollständig **offline**, sobald sie einmal geladen ist. |
+| RB-02 | **Local-first:** Alle Trainingsdaten liegen ausschließlich auf dem Gerät (IndexedDB). Keine Accounts, kein Sync, kein Tracking, keine Analytics. **Einzige Ausnahme (freiwillig):** der Pausen-Wecker (PZ-08). Er schickt nur die Push-Adresse des Geräts und die Pausenlänge an den eigenen Cloudflare Worker, der beides nach dem Klingeln löscht. |
+| RB-03 | Die App funktioniert vollständig **offline**, sobald sie einmal geladen ist. Nur die Pausen-Benachrichtigung bei gesperrtem Handy (PZ-08) braucht Internet. |
 | RB-04 | **iOS-Hinweis:** Nur als Home-Bildschirm-App sind die Daten dauerhaft. Im Safari-Tab löscht iOS Websitedaten nach 7 Tagen ohne Nutzung. Das Onboarding weist auf iOS darauf hin. |
 | RB-05 | Sprachen **Deutsch und Englisch**, umschaltbar. |
 | RB-06 | **Open Source**, öffentliches GitHub-Repo `apollos-torso`. Lizenz wird in Phase 6 festgelegt. |
@@ -115,7 +115,7 @@ Die verbindliche Typdefinition steht in `src/db/model.ts`.
 }
 
 Training {
-  id, start, ende?,
+  id, name?, start, ende?,
   bewertung?: 1..10,
   templateId?,
   fokusMuskelgruppen: Muskelgruppe[],
@@ -191,7 +191,7 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 
 | ID | Anforderung | Phase |
 |---|---|---|
-| TR-01 | Training starten per **One-Click** (freies Training) über das blaugrüne „+“. | P1 |
+| TR-01 | Training starten über das „+“: Es öffnet die Auswahl mit **„Freies Training“** ganz oben und den Templates darunter (TR-02). Läuft schon ein Training, öffnet das „+“ dieses direkt. | P1, geändert v0.4 |
 | TR-02 | Training starten per **Template**. | P2 |
 | TR-03 | **Schrotflinten-Prinzip:** In der Pause zwischen zwei Übungen wird die nächste Übung **geladen** (ausgewählt). Mit dem Start ihres ersten Satzes wird sie **abgefeuert**. Mit Template ist die nächste Template-Übung automatisch geladen („Aus dem Template“), ohne Template die Empfehlung des Algorithmus („Vorschlag“, EM-01) mit bis zu drei Alternativen. | P1 / P2 |
 | TR-04 | Pro Satz: Tap auf **Start**, Tap auf **Fertig**. Danach fährt ein **Eingabeblatt** von unten hoch mit Plus/Minus-Reglern für **Gewicht** und **Wiederholungen** (bzw. Haltezeit). Ein Tap auf die Zahl öffnet die Tastatur. „Speichern“ speichert den Satz und startet direkt die Pause. | P1 |
@@ -201,7 +201,7 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | TR-04d | Gewichtsschritte der Plus/Minus-Regler: Standard 2,5 kg, in den Einstellungen änderbar. | P1 |
 | TR-04e | Die App **empfiehlt kein höheres Gewicht** zur Progression. Das Ziel ist immer eine Wiederholungszahl beim gewählten Gewicht. Eine Gewichtsempfehlung kommt höchstens später als erweiterte Option (EI-08). | P1 |
 | TR-05 | Bei isometrischen Übungen läuft zwischen Start und Fertig eine sichtbare Stoppuhr. Die Haltezeit ergibt sich daraus und ist korrigierbar. | P1 |
-| TR-06 | Pro Übung werden während des Trainings angezeigt: **aktueller Bestwert** und die **nötigen Wiederholungen bzw. die nötige Zeit**, um ihn beim vorausgefüllten Gewicht zu schlagen (FORMELN.md, A.2, A.4, A.9). Im Eingabeblatt erscheint live „Neuer Bestwert“, wenn die eingetragenen Werte den Allzeit-Bestwert übertreffen. | P2 |
+| TR-06 | Pro Übung werden während des Trainings angezeigt: **aktueller Bestwert** (letzte 5 Ausführungen, ME-05) und die **nötigen Wiederholungen bzw. die nötige Zeit**, um ihn beim vorausgefüllten Gewicht zu schlagen (FORMELN.md, A.2, A.4, A.9). Im Eingabeblatt erscheint live „Neuer Bestwert“, wenn die Werte den aktuellen Bestwert übertreffen, und „Neuer Allzeit-Bestwert“, wenn sie auch den Allzeit-Bestwert übertreffen. | P2, geändert v0.4 |
 | TR-07 | **Deload pro Übung** (Chip auf der Übungsseite): Im Deload-Modus wird das Ziel mit dem Deload-Faktor multipliziert (A.10). Sätze werden als Deload markiert und zählen nicht für Bestwerte. | P2 |
 | TR-08 | Am Ende des Trainings: Frage „Wie war das Training?“ mit Bewertung von **1 bis 10**. | P1 |
 | TR-09 | Ein laufendes Training übersteht das Schließen der App und einen Neustart des Handys (sofortige Speicherung jedes Satzes). | P1 |
@@ -211,18 +211,22 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | TR-12 | **Trainingsansicht per kräftigem Ziehen** nach oben/unten: zeigt das ganze Training (bisherige Übungen, Pausen, bei Template auch kommende) zum Auswählen. Die Seite wird ab P1 als Stapel aus Ebenen aufgebaut, damit die Geste später ohne Umbau dazukommt. | später (P4/P5) |
 | TR-13 | **Aufwärmsätze** werden im Eingabeblatt mit einem kleinen **Raketensymbol** markiert. Sie zählen nicht für Bestwerte und nicht für „Sätze pro Muskelgruppe“, erscheinen aber im Verlauf und in der Zeitstatistik. | P1 |
 | TR-14 | **Trainings löschen:** ein abgeschlossenes Training im Verlauf (mit Sicherheitsabfrage) und ein laufendes Training beim Beenden („Training verwerfen“), z.B. für Testtrainings. | P1 |
+| TR-15 | **Hypertrophiemesser:** misst ab Sekunde 5 nach „Start“, wie lange ein Satz dauert. Start und Ende jedes Satzes werden schon gespeichert, daher lässt sich der Wert auch für ältere Sätze berechnen. Anzeige und Zielbereich sind noch offen (O-9). | später (P5) |
+| TR-16 | **Training umbenennen:** im Verlauf auf der Startseite. Der Name steht dann statt des Datums als Titel, das Datum daneben. Ein leerer Name entfernt ihn wieder. | v0.4 |
+| TR-17 | **„Training benennen?“** mit Ja/Nein nach der Bewertung am Ende eines Trainings. Bei Ja folgt das Namensfeld, vorausgefüllt mit dem Namen des Templates, falls eins benutzt wurde. Das Training ist zu diesem Zeitpunkt schon gespeichert. | v0.4 |
 
 ### 6.4 Pausen & Zeit-Tracking (PZ)
 
 | ID | Anforderung | Phase |
 |---|---|---|
-| PZ-01 | **Ein Pausen-Dropdown** mit sortierten Dots: 45 s, 1 min, 1,5 min, 2 min, plus eigene Werte. Im Bubble-Design (DS-05). | P1 (einfach), P4 (Bubbles) |
+| PZ-01 | **Ein Pausen-Dropdown** mit sortierten Dots: offen, 45 s, 1 min, 1,5 min, 2 min, plus eigene Werte. Im Bubble-Design (DS-05). | P1 (einfach), P4 (Bubbles) |
 | PZ-02 | Die **Art der Pause ergibt sich aus dem Kontext:** innerhalb einer Übung Satzpause, zwischen zwei Übungen Wechselpause. Keine manuelle Auswahl. | P1 |
 | PZ-03 | **Timer optional:** Countdown mit gewählter Länge oder offene Stoppuhr ohne Ziel. | P1 |
 | PZ-04 | Die **Satzpause wird pro Übung gemerkt** und beim nächsten Mal vorausgewählt. Die **Wechselpause** hat einen allgemeinen Standard in den Einstellungen. | P2 |
-| PZ-05 | **Kein Always-on-Display.** Der Timer basiert auf Zeitstempeln und zeigt nach dem Entsperren die korrekte Zeit bzw. die Überschreitung. Ton/Vibration am Timer-Ende nur bei offener App (Vibration nur Android). Wer einen Alarm bei gesperrtem Bildschirm braucht, nutzt die iOS-Uhr oder eine längere Display-Laufzeit. | P1 |
+| PZ-05 | **Kein Always-on-Display.** Der Timer basiert auf Zeitstempeln und zeigt nach dem Entsperren die korrekte Zeit bzw. die Überschreitung. Bei offener App melden Ton und Vibration (nur Android) das Timer-Ende, auf jeder Seite der App. Bei gesperrtem Handy übernimmt PZ-08. | P1 |
 | PZ-06 | Getrackt werden drei Zeitarten: **Satzzeit** (Start → Fertig), **Satzpause** (Fertig → nächster Start derselben Übung), **Wechselzeit** (letzter Fertig einer Übung → erster Start der nächsten). | P1 |
-| PZ-07 | **Pausenfarbe:** Während einer Pause (Satz- oder Wechselpause) wechselt der Akzent auf Orange `#F56C27`, mit dunkler Schrift auf Buttons und leicht getöntem Hintergrund. So sind Satz und Pause nicht zu verwechseln. | P2 |
+| PZ-07 | **Pausenfarbe:** Während einer Pause (Satz- oder Wechselpause) wechselt der Akzent auf `#E84A61`, mit dunkler Schrift auf Buttons und leicht getöntem Hintergrund. So sind Satz und Pause nicht zu verwechseln. | P2, Farbe geändert v0.4 |
+| PZ-08 | **Push-Benachrichtigung bei Pausenende**, auch bei gesperrtem Handy. Freiwillig, pro Gerät in den Einstellungen (EI-09). Handys halten Apps im Hintergrund an (Chrome auf Android nach etwa einer Minute); deshalb stellt die App einen Wecker im Cloudflare Worker (`worker/`), der eine leere Push-Nachricht schickt. Der Text entsteht auf dem Handy. Startet vorher der nächste Satz oder endet das Training, wird der Wecker gelöscht. iPhone: nur in der installierten App. | v0.4 |
 
 ### 6.5 Bestwerte & Metriken (ME)
 
@@ -232,7 +236,7 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | ME-02 | Bei Körpergewichtsübungen wird mit der **effektiven Last** gerechnet (A.3). | P2 |
 | ME-03 | Bestwert isometrischer Übungen: längste Haltezeit bei mindestens gleicher effektiver Last (Vorschlag, siehe offene Punkte). | P2 |
 | ME-04 | **Allzeit-Bestwert** pro Übung. | P2 |
-| ME-05 | **Aktueller Bestwert** mit zeitlichem Zerfall (A.4). Gewichtet nach Zeit, nicht nach Anzahl Trainings, weil Muskelabbau an der Zeit ohne Reiz hängt. τ ist einstellbar. | P2 |
+| ME-05 | **Aktueller Bestwert = Maximum der letzten 5 Ausführungen** derselben Übung (A.4), innerhalb eines oder über mehrere Trainings. Aufwärm- und Deload-Sätze zählen nicht; war die Übung nur zum Aufwärmen da, belegt sie keinen der 5 Plätze. Kein zeitlicher Zerfall: Eine schwache Woche drückt den Bestwert nicht. Die gerade laufende Ausführung zählt zusätzlich zu den 5. | P2, geändert v0.4 |
 | ME-06 | **Volumen** als eigene Metrik (A.5), nicht als Bestwert. | P2 |
 | ME-07 | **Ermüdungsfaktor:** Leistungen werden auf „ausgeruht“ hochgerechnet, abhängig von systemischer Vorbelastung (alle Sätze vorher) und lokaler Vorbelastung (Sätze vorher auf denselben Muskelgruppen) (A.6). Der Faktor wird nach oben begrenzt. | P3 (Platzhalter), P5 (geschätzt) |
 | ME-08 | Die Parameter a und b des Ermüdungsfaktors werden in Phase 5 **aus den eigenen Daten geschätzt** (A.7), gemeinsam über alle Übungen. | P5 |
@@ -260,8 +264,8 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | ID | Anforderung | Phase |
 |---|---|---|
 | TP-01 | Template aus einem abgeschlossenen Training erstellen (Verlauf → „Als Template speichern“). Zielsätze ohne Aufwärmsätze. | P2 |
-| TP-02 | Template von Grund auf neu erstellen und bearbeiten (Einstellungen → Templates): Reihenfolge, Zielsätze, Übungen. Beim Training-Start mit vorhandenen Templates erscheint die Auswahl „Freies Training“ oder ein Template. | P2 |
-| TP-03 | Template aus den letzten 10 Trainings generieren (Markov-Modell, A.13). | P5 |
+| TP-02 | Template von Grund auf neu erstellen und bearbeiten: Reihenfolge, Zielsätze, Übungen. Direkt in der Auswahl beim „+“ oder unter Einstellungen → Templates. | P2, geändert v0.4 |
+| TP-03 | Template aus den letzten 10 Trainings erzeugen (Markov-Modell, A.13). Der Vorschlag öffnet sich im Editor und wird erst mit „Speichern“ angelegt. Länge und Zielsätze sind der Median dieser Trainings. | v0.4 (vorgezogen) |
 
 ### 6.8 Empfehlungen (EM)
 
@@ -289,10 +293,11 @@ Einstellungen { sprache, theme, deloadFaktor, tau, fokusStärken, standardWechse
 | EI-02 | Hell-/Dunkelmodus (automatisch nach System oder manuell). | P1 |
 | EI-03 | Körpergewicht eintragen, Verlauf ansehen. | P1 |
 | EI-04 | **Export** aller Daten als JSON, **Import** aus JSON. | P1 |
-| EI-05 | **Erweiterte Einstellungen:** Deload-Faktor (0–1), Zerfallskonstante τ, Fokus-Stärken β_M und β_T, Standard-Wechselpause. | P2 / P5 |
+| EI-05 | **Erweiterte Einstellungen:** Deload-Faktor (0–1), Fokus-Stärken β_M und β_T, Standard-Wechselpause. | P2 / P5 |
 | EI-06 | Einstellungen zurücksetzen. | P1 |
 | EI-07 | Datenbank zurücksetzen (mit Sicherheitsabfrage und Export-Angebot vorher). | P1 |
 | EI-08 | **Gewichts-Progressionsempfehlung** (erweiterte Option, standardmäßig aus): Die App schlägt vor, wann das Gewicht erhöht werden sollte. | später |
+| EI-09 | **Pausen-Benachrichtigung** an/aus mit Test-Button (PZ-08). Gilt pro Gerät und ist nicht Teil des Backups. | v0.4 |
 
 ### 6.10a Profile (PF) — gestrichen
 
@@ -302,9 +307,9 @@ Am 25.11. gestrichen: Jede Person nutzt ein eigenes Handy, ein gemeinsames Gerä
 
 | ID | Anforderung | Phase |
 |---|---|---|
-| EE-01 | **Erster Start:** Rilkes *Archaïscher Torso Apollos* vollständig im Onboarding, langsam eingeblendet. Originaltext mit originaler Schreibweise („mußt“). Das Gedicht ist gemeinfrei. | P4 |
-| EE-02 | **Jeder weitere Start:** kurzer Splash mit „Du mußt dein Leben ändern.“ | P4 |
-| EE-03 | **Easter Egg:** Langes Drücken auf das Logo zeigt das ganze Gedicht. | P4 |
+| EE-01 | **Erster Start:** Rilkes *Archaïscher Torso Apollos* vollständig vor dem Onboarding, Zeile für Zeile eingeblendet. Originaltext mit originaler Schreibweise („mußt“). Das Gedicht ist gemeinfrei. | P4 |
+| EE-02 | **Jeder weitere Start:** kurzer Splash (1,5 s, Tap überspringt) mit „Du mußt dein Leben ändern.“ Nicht, während ein Training läuft. | P4 |
+| EE-03 | **Easter Egg:** Langes Drücken auf den Schriftzug der Startseite zeigt das ganze Gedicht. | P4 |
 | EE-04 | Im englischen Modus: deutsches Original plus eigene englische Übersetzung (bekannte Übersetzungen sind urheberrechtlich geschützt). | P6 |
 | EE-05 | Ein kleines **Easter-Egg-Spiel** (Idee offen). | P6 |
 
@@ -316,9 +321,9 @@ Am 25.11. gestrichen: Jede Person nutzt ein eigenes Handy, ein gemeinsames Gerä
 |---|---|---|
 | DS-01 | Modernes Design mit flüssigen Animationen. Referenz: `beispieldesign .png`. | P4 |
 | DS-02 | **Farben:** Standard-Akzent `#8F473D`, Akzent im Fokus-Modus `#1400F2`. Hintergrund weiß, im Darkmode schwarz. Flächen von weiß bis körnig-transparent. | P0 (Farbwerte), P4 |
-| DS-03 | **Einziger Farbklecks** auf der Hauptseite: das blaugrüne „+“ für ein neues Training. | P1 |
+| DS-03 | Das **„+“** für ein neues Training ist in der Akzentfarbe gefüllt und damit der einzige Farbklecks der Menüleiste. | P1, Farbe geändert v0.4 |
 | DS-04 | **Untere Menüleiste aus Kreisen:** Start, Belvedere, Einstellungen, ganz rechts das „+“. Benachbarte, nicht ausgewählte Kreise verschmelzen zu einer Pille mit abgerundeten Ecken und Symbolen. Ist ein Kreis am Rand ausgewählt, sind die drei übrigen verschmolzen; ist ein mittlerer ausgewählt, sind links oder rechts zwei verschmolzen. Umsetzung als Formanimation (Kreis ↔ Pille), nicht per SVG-Blurfilter (Performance auf iOS). | P1 (statisch), P4 (Animation) |
-| DS-05 | **Dropdowns als Bubbles** im Stil der Obsidian Graph View, ohne Verbindungslinien: Optionen ploppen als Bubbles auf, lassen sich spielerisch ziehen und werden über eine Gravitationsfunktion zum Ursprungsbutton zurückgezogen. Die Beschriftung zeigt jeweils vom Bildschirmrand weg. Gilt auch für das Pausen-Dropdown. | P4 |
+| DS-05 | **Dropdowns als Bubbles** im Stil der Obsidian Graph View, ohne Verbindungslinien: Optionen ploppen aus dem Button im Halbkreis auf, lassen sich ziehen, schieben sich gegenseitig weg und werden zu ihrem Platz am Button zurückgezogen. Die Beschriftung steht in den Bubbles, damit sie groß genug zum Tippen sind. Umgesetzt für das Pausen-Dropdown. | P4 |
 | DS-06 | Die Bubble-Designsprache taucht auch an anderen Stellen der App auf. | P4 |
 | DS-07 | App-Icon und Belvedere-Icon: stilisierter Torso, eigene Gestaltung. | P4 |
 | DS-08 | **App-Icon:** stilisierter Belvedere-Torso in Steinfarbe auf `#8F473D` (`docs/icon-belvedere-torso.svg`). Das Belvedere-Icon der Menüleiste nutzt dieselbe Form als Linienzeichnung. | P2 |
@@ -357,7 +362,7 @@ Die Formeln sind nach [`FORMELN.md`](FORMELN.md) ausgelagert, damit es nur eine 
 | **P2 Bestwerte & Templates** | e1RM, effektive Last, Allzeit- und aktueller Bestwert, nötige Wiederholungen, Deload-Slider, Satzpause pro Übung merken, Templates (aus Training, neu) | Bestwerte und Ziele werden im Training korrekt angezeigt. | v0.2 |
 | **P3 Belvedere** | Statistikseite mit Übungs-, Trainings- und Verlaufsebene, Zeitstatistik, Sätze pro Muskelgruppe, Top-Übungsmetrik, Ermüdungsfaktor mit Platzhaltern, Torso-Icon | Fortschritt ist über alle Ebenen nachvollziehbar. | v0.3 |
 | **P4 Design & Animation** | Bubble-Menüleiste, Bubble-Dropdowns mit Gravitation, körnige Flächen, Darkmode-Feinschliff, Rilke (Onboarding, Splash, Easter Egg), Icons | Die App fühlt sich so an wie in Kapitel 7 beschrieben. | v0.4 |
-| **P5 Intelligenz** | Markov-Empfehlungen, Templates aus den letzten 10 Trainings, Fokus-Modus, Live-Ziel, Schätzung des Ermüdungsfaktors aus eigenen Daten | Empfehlungen sind plausibel und der Fokus-Modus verschiebt sie spürbar. | v0.5 |
+| **P5 Intelligenz** | Fokus-Modus, Live-Ziel, Schätzung des Ermüdungsfaktors aus eigenen Daten | Empfehlungen sind plausibel und der Fokus-Modus verschiebt sie spürbar. | v0.5 |
 | **P6 Extras & Veröffentlichung** | Easter-Egg-Spiel, englische Gedichtübersetzung, README, finale `docs/FORMELN.md`, Lizenz, Repo öffentlich | Fremde können die App aus dem README heraus installieren und nutzen. | v1.0 |
 
 **Vor Phase 1 zu klären:** Layout der Trainingsseite (siehe Kapitel 12).
@@ -449,10 +454,11 @@ Cloudflare baut und deployt automatisch bei jedem Push. Lokal braucht man die Be
 | ~~O-2~~ | **Entschieden 25.11.:** Alle Daten werden behalten. Statistiken zeigen standardmäßig das letzte Jahr. | — |
 | ~~O-3~~ | **Entschieden 25.11.:** Markierbar mit Raketensymbol, zählen nicht für Bestwerte und Sätze pro Muskelgruppe (TR-13). | — |
 | O-4 | **Isometrische Metriken:** Reicht „längste Haltezeit bei gleicher Last“ (A.9), oder braucht es eine kombinierte Kennzahl? | vor P2 |
-| O-5 | **Startwerte** für d, τ, a, b, F_max, T, β_M, β_T, κ. | P2 / P3 / P5 |
+| O-5 | **Startwerte** für d, a, b, F_max, T, β_M, β_T, κ. | P2 / P3 / P5 |
 | ~~O-6~~ | **Entschieden 06.12.:** Woche/Monat: Trainings, Sätze, Volumen, Trainingszeit (ST-05). Training: Δ% pro Übung nach A.11 (ST-09). | — |
 | O-7 | **Easter-Egg-Spiel:** Idee. | P6 |
 | O-8 | **Lizenz** für das öffentliche Repo. | P6 |
+| O-9 | **Hypertrophiemesser (TR-15):** Wo wird der Wert angezeigt, gibt es einen Zielbereich, und gilt er für alle Übungen? | vor P5 |
 
 ---
 
@@ -468,3 +474,4 @@ Cloudflare baut und deployt automatisch bei jedem Push. Lokal braucht man die Be
 | 1.5 | 25.11.2026 | Profile gestrichen, jede Person nutzt ihr eigenes Handy (6.10a). Trainings löschen ergänzt (TR-14). Faktoren f vorläufig bis P2 (UE-06). |
 | 1.6 | 06.12.2026 | Feedback nach vier Trainings: Pausenfarbe Orange (PZ-07), scrollbare Satzliste (TR-10), Workout-Kategorie (UE-02a). Phase 2 umgesetzt (TR-06, TR-07, TP-01, TP-02, UE-09, UE-06 mit `FAKTOREN.md`). Empfehlung EM-01–03 aus P5 vorgezogen. App-Icon (DS-08), Update-Hinweis (NF-08). **Schema v2:** Migration setzt die Faktoren f der Katalogübungen auf die belegten Werte. |
 | 1.7 | 06.12.2026 | Belvedere, erste Statistiken (P3): Kennzahlen Woche/Monat (ST-05, O-6 entschieden), Wochen-Matrix (ST-08, neu), Sätze pro Muskelgruppe ohne Workouts (ST-06), Letztes Training im Vergleich (ST-09, neu), Übungsverlauf roh/bereinigt (ST-02), Zeit und Satzpausen (ST-03, ST-04). A.5, A.6 (Platzhalter), A.11, A.12 umgesetzt. Fix: überlappende Texte in der Übungsauswahl. |
+| 1.8 | 29.12.2026 | Aktueller Bestwert über die letzten 5 Ausführungen statt mit Zerfall (ME-05, A.4, TR-06). Push-Benachrichtigung bei Pausenende (PZ-08, EI-09), dafür RB-02, RB-03 und PZ-05 angepasst. Pausenfarbe `#E84A61` (PZ-07). Phase 4 umgesetzt: verschmelzende Menüleiste (DS-04), Bubble-Dropdown (DS-05), körnige Flächen (DS-02), Rilke (EE-01 bis EE-03). Hypertrophiemesser auf die Liste gesetzt (TR-15, O-9). Templates direkt beim „+“ (TR-01, TP-02) und aus den letzten 10 Trainings (TP-03, aus P5 vorgezogen). Trainings benennen (TR-16, TR-17). „+“ in Akzentfarbe (DS-03). |
